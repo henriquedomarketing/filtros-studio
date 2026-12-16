@@ -1,0 +1,515 @@
+{
+  "required": " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç!?,.:;–-R$%&",
+  "files": [
+    {
+      "name": "Montserrat",
+      "file": "montserrat-400.woff2",
+      "weights": "400",
+      "bytes": 61652
+    },
+    {
+      "name": "Montserrat",
+      "file": "montserrat-700.woff2",
+      "weights": "700",
+      "bytes": 63744
+    },
+    {
+      "name": "Poppins",
+      "file": "poppins-400.woff2",
+      "weights": "400",
+      "bytes": 11412
+    },
+    {
+      "name": "Poppins",
+      "file": "poppins-700.woff2",
+      "weights": "700",
+      "bytes": 11232
+    },
+    {
+      "name": "Inter",
+      "file": "inter-400.woff2",
+      "weights": "400",
+      "bytes": 62224
+    },
+    {
+      "name": "Inter",
+      "file": "inter-700.woff2",
+      "weights": "700",
+      "bytes": 64560
+    },
+    {
+      "name": "DM Sans",
+      "file": "dm-sans-400.woff2",
+      "weights": "400",
+      "bytes": 19604
+    },
+    {
+      "name": "DM Sans",
+      "file": "dm-sans-700.woff2",
+      "weights": "700",
+      "bytes": 19736
+    },
+    {
+      "name": "Lato",
+      "file": "lato-400.woff2",
+      "weights": "400",
+      "bytes": 25644
+    },
+    {
+      "name": "Lato",
+      "file": "lato-700.woff2",
+      "weights": "700",
+      "bytes": 25024
+    },
+    {
+      "name": "Manrope",
+      "file": "manrope-400.woff2",
+      "weights": "400",
+      "bytes": 20020
+    },
+    {
+      "name": "Manrope",
+      "file": "manrope-700.woff2",
+      "weights": "700",
+      "bytes": 20248
+    },
+    {
+      "name": "Nunito",
+      "file": "nunito-400.woff2",
+      "weights": "400",
+      "bytes": 27180
+    },
+    {
+      "name": "Nunito",
+      "file": "nunito-700.woff2",
+      "weights": "700",
+      "bytes": 26808
+    },
+    {
+      "name": "Raleway",
+      "file": "raleway-400.woff2",
+      "weights": "400",
+      "bytes": 40896
+    },
+    {
+      "name": "Raleway",
+      "file": "raleway-700.woff2",
+      "weights": "700",
+      "bytes": 41896
+    },
+    {
+      "name": "Roboto",
+      "file": "roboto-400.woff2",
+      "weights": "400",
+      "bytes": 39008
+    },
+    {
+      "name": "Roboto",
+      "file": "roboto-700.woff2",
+      "weights": "700",
+      "bytes": 39876
+    },
+    {
+      "name": "Space Grotesk",
+      "file": "space-grotesk-400.woff2",
+      "weights": "400",
+      "bytes": 26444
+    },
+    {
+      "name": "Space Grotesk",
+      "file": "space-grotesk-700.woff2",
+      "weights": "700",
+      "bytes": 25496
+    },
+    {
+      "name": "Work Sans",
+      "file": "work-sans-400.woff2",
+      "weights": "400",
+      "bytes": 49468
+    },
+    {
+      "name": "Work Sans",
+      "file": "work-sans-700.woff2",
+      "weights": "700",
+      "bytes": 53468
+    },
+    {
+      "name": "Jost",
+      "file": "jost-400.woff2",
+      "weights": "400",
+      "bytes": 12624
+    },
+    {
+      "name": "Jost",
+      "file": "jost-700.woff2",
+      "weights": "700",
+      "bytes": 14172
+    },
+    {
+      "name": "Carlito",
+      "file": "carlito-400.woff2",
+      "weights": "400",
+      "bytes": 107284
+    },
+    {
+      "name": "Carlito",
+      "file": "carlito-700.woff2",
+      "weights": "700",
+      "bytes": 112124
+    },
+    {
+      "name": "IBM Plex Sans",
+      "file": "ibm-plex-sans-400.woff2",
+      "weights": "400",
+      "bytes": 36644
+    },
+    {
+      "name": "IBM Plex Sans",
+      "file": "ibm-plex-sans-700.woff2",
+      "weights": "700",
+      "bytes": 37316
+    },
+    {
+      "name": "Oswald",
+      "file": "oswald-400.woff2",
+      "weights": "400",
+      "bytes": 19716
+    },
+    {
+      "name": "Oswald",
+      "file": "oswald-700.woff2",
+      "weights": "700",
+      "bytes": 20356
+    },
+    {
+      "name": "Bebas Neue",
+      "file": "bebas-neue-400.woff2",
+      "weights": "400",
+      "bytes": 17364
+    },
+    {
+      "name": "Barlow Condensed",
+      "file": "barlow-condensed-400.woff2",
+      "weights": "400",
+      "bytes": 31928
+    },
+    {
+      "name": "Barlow Condensed",
+      "file": "barlow-condensed-700.woff2",
+      "weights": "700",
+      "bytes": 33680
+    },
+    {
+      "name": "Bodoni Moda",
+      "file": "bodoni-moda-400.woff2",
+      "weights": "400",
+      "bytes": 21812
+    },
+    {
+      "name": "Bodoni Moda",
+      "file": "bodoni-moda-700.woff2",
+      "weights": "700",
+      "bytes": 22588
+    },
+    {
+      "name": "Playfair Display",
+      "file": "playfair-display-400.woff2",
+      "weights": "400",
+      "bytes": 41396
+    },
+    {
+      "name": "Playfair Display",
+      "file": "playfair-display-700.woff2",
+      "weights": "700",
+      "bytes": 45232
+    },
+    {
+      "name": "Cormorant Garamond",
+      "file": "cormorant-garamond-400.woff2",
+      "weights": "400",
+      "bytes": 75140
+    },
+    {
+      "name": "Cormorant Garamond",
+      "file": "cormorant-garamond-700.woff2",
+      "weights": "700",
+      "bytes": 71436
+    },
+    {
+      "name": "Lora",
+      "file": "lora-400.woff2",
+      "weights": "400",
+      "bytes": 29100
+    },
+    {
+      "name": "Lora",
+      "file": "lora-700.woff2",
+      "weights": "700",
+      "bytes": 29232
+    },
+    {
+      "name": "Merriweather",
+      "file": "merriweather-400.woff2",
+      "weights": "400",
+      "bytes": 208036
+    },
+    {
+      "name": "Merriweather",
+      "file": "merriweather-700.woff2",
+      "weights": "700",
+      "bytes": 207364
+    },
+    {
+      "name": "Fraunces",
+      "file": "fraunces-400.woff2",
+      "weights": "400",
+      "bytes": 27968
+    },
+    {
+      "name": "Fraunces",
+      "file": "fraunces-700.woff2",
+      "weights": "700",
+      "bytes": 28456
+    },
+    {
+      "name": "Eczar",
+      "file": "eczar-400.woff2",
+      "weights": "400",
+      "bytes": 20028
+    },
+    {
+      "name": "Eczar",
+      "file": "eczar-700.woff2",
+      "weights": "700",
+      "bytes": 21968
+    },
+    {
+      "name": "Caveat",
+      "file": "caveat-400.woff2",
+      "weights": "400",
+      "bytes": 57328
+    },
+    {
+      "name": "Caveat",
+      "file": "caveat-700.woff2",
+      "weights": "700",
+      "bytes": 60460
+    },
+    {
+      "name": "DM Mono",
+      "file": "dm-mono-400.woff2",
+      "weights": "400",
+      "bytes": 18260
+    },
+    {
+      "name": "Allura",
+      "file": "allura-400.woff2",
+      "weights": "400",
+      "bytes": 77564
+    },
+    {
+      "name": "Anton",
+      "file": "anton-400.woff2",
+      "weights": "400",
+      "bytes": 44652
+    },
+    {
+      "name": "League Spartan",
+      "file": "league-spartan-variable.woff2",
+      "weights": "100 900",
+      "bytes": 38384
+    },
+    {
+      "name": "Archivo Black",
+      "file": "archivo-black-400.woff2",
+      "weights": "400",
+      "bytes": 27136
+    },
+    {
+      "name": "Questrial",
+      "file": "questrial-400.woff2",
+      "weights": "400",
+      "bytes": 51656
+    },
+    {
+      "name": "Alice",
+      "file": "alice-400.woff2",
+      "weights": "400",
+      "bytes": 27412
+    },
+    {
+      "name": "Shrikhand",
+      "file": "shrikhand-400.woff2",
+      "weights": "400",
+      "bytes": 18404
+    },
+    {
+      "name": "Chau Philomene One",
+      "file": "chau-philomene-one-400.woff2",
+      "weights": "400",
+      "bytes": 13588
+    },
+    {
+      "name": "Belleza",
+      "file": "belleza-400.woff2",
+      "weights": "400",
+      "bytes": 20880
+    },
+    {
+      "name": "Chewy",
+      "file": "chewy-400.woff2",
+      "weights": "400",
+      "bytes": 20176
+    },
+    {
+      "name": "Quicksand",
+      "file": "quicksand-variable.woff2",
+      "weights": "300 700",
+      "bytes": 46428
+    },
+    {
+      "name": "DM Serif Display",
+      "file": "dm-serif-display-400.woff2",
+      "weights": "400",
+      "bytes": 28840
+    },
+    {
+      "name": "Great Vibes",
+      "file": "great-vibes-400.woff2",
+      "weights": "400",
+      "bytes": 98168
+    },
+    {
+      "name": "Fredoka",
+      "file": "fredoka-variable.woff2",
+      "weights": "300 700",
+      "bytes": 31504
+    },
+    {
+      "name": "Rajdhani",
+      "file": "rajdhani-400.woff2",
+      "weights": "400",
+      "bytes": 21788
+    },
+    {
+      "name": "Abril Fatface",
+      "file": "abril-fatface-400.woff2",
+      "weights": "400",
+      "bytes": 18044
+    },
+    {
+      "name": "Bangers",
+      "file": "bangers-400.woff2",
+      "weights": "400",
+      "bytes": 34048
+    },
+    {
+      "name": "Libre Baskerville",
+      "file": "libre-baskerville-variable.woff2",
+      "weights": "400 700",
+      "bytes": 57136
+    },
+    {
+      "name": "Special Elite",
+      "file": "special-elite-400.woff2",
+      "weights": "400",
+      "bytes": 59728
+    },
+    {
+      "name": "Press Start 2P",
+      "file": "press-start-2p-400.woff2",
+      "weights": "400",
+      "bytes": 18212
+    },
+    {
+      "name": "Arimo",
+      "file": "arimo-variable.woff2",
+      "weights": "400 700",
+      "bytes": 72112
+    },
+    {
+      "name": "Pacifico",
+      "file": "pacifico-400.woff2",
+      "weights": "400",
+      "bytes": 61348
+    },
+    {
+      "name": "Dancing Script",
+      "file": "dancing-script-variable.woff2",
+      "weights": "400 700",
+      "bytes": 56448
+    },
+    {
+      "name": "Lobster",
+      "file": "lobster-400.woff2",
+      "weights": "400",
+      "bytes": 60300
+    },
+    {
+      "name": "Satisfy",
+      "file": "satisfy-400.woff2",
+      "weights": "400",
+      "bytes": 22972
+    },
+    {
+      "name": "Yellowtail",
+      "file": "yellowtail-400.woff2",
+      "weights": "400",
+      "bytes": 22032
+    },
+    {
+      "name": "Cinzel",
+      "file": "cinzel-variable.woff2",
+      "weights": "400 900",
+      "bytes": 44220
+    },
+    {
+      "name": "Rubik",
+      "file": "rubik-variable.woff2",
+      "weights": "300 900",
+      "bytes": 50912
+    },
+    {
+      "name": "Kalam",
+      "file": "kalam-400.woff2",
+      "weights": "400",
+      "bytes": 29460
+    },
+    {
+      "name": "Sacramento",
+      "file": "sacramento-400.woff2",
+      "weights": "400",
+      "bytes": 27748
+    },
+    {
+      "name": "Righteous",
+      "file": "righteous-400.woff2",
+      "weights": "400",
+      "bytes": 15280
+    },
+    {
+      "name": "Pathway Gothic One",
+      "file": "pathway-gothic-one-400.woff2",
+      "weights": "400",
+      "bytes": 17652
+    },
+    {
+      "name": "Open Sans",
+      "file": "open-sans-400.woff2",
+      "weights": "400",
+      "bytes": 21136
+    },
+    {
+      "name": "Open Sans",
+      "file": "open-sans-700.woff2",
+      "weights": "700",
+      "bytes": 21944
+    },
+    {
+      "name": "Open Sans",
+      "file": "open-sans-800.woff2",
+      "weights": "800",
+      "bytes": 22224
+    }
+  ]
+}

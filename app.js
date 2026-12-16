@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
-import { SMART_FONTS, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216';
+import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
 
 // Publishable browser configuration. NEVER add a service_role/secret key to this file.
 const SUPABASE_URL = 'https://imfgumnpbxhbrjlkiphf.supabase.co';
@@ -3242,8 +3242,23 @@ function adminSmartView(){
       <div class="fs-smart-form-actions"><button type="button" class="btn" id="smartDraft">Salvar rascunho</button><button type="button" class="btn btn-primary" id="smartPublish">Publicar filtro</button>${d.record?'<button type="button" class="btn" id="smartDuplicate">Duplicar filtro</button>':''}</div>
       <p class="muted">Rascunhos não aparecem aos clientes. Os filtros existentes continuam disponíveis.</p>${d.record?'<button class="small-action danger" type="button" data-act="remove-filter" data-id="'+escapeHtml(d.record.id)+'">Excluir filtro</button>':''}
     </div></section>
-    <section class="card"><h2>Área de criação</h2><div class="fs-smart-stage-wrap"><div class="fs-smart-stage" id="smartAdminStage" data-format="${fmt}">${d.url?'<img class="fs-smart-stage-img" src="'+escapeHtml(d.url)+'" alt="Arte PNG">':''}</div></div>
-      <p class="muted">Clique no texto para selecionar. Arraste o texto ou o controle de tamanho. Dois cliques para digitar.</p>
+    <section class="card"><h2>Área de criação</h2>
+      <div class="fs-smart-toolbar" id="smartToolbar" hidden role="group" aria-label="Formatar texto">
+        <div class="fs-smart-tool-popover fs-smart-font-tool"><select id="smartFont" hidden></select><button type="button" id="smartFontPicker" class="btn fs-smart-font-trigger" aria-expanded="false" aria-controls="smartFontMenu"><span id="smartFontCurrent">Escolher fonte</span><span aria-hidden="true">⌄</span></button>
+          <div id="smartFontMenu" class="fs-smart-font-menu" hidden><input id="smartFontSearch" type="search" placeholder="Buscar fonte..." autocomplete="off" aria-label="Buscar fonte"><div id="smartFontList" class="fs-smart-font-list" role="listbox" aria-label="Fontes disponíveis"></div><input id="smartFontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden><button type="button" class="btn fs-smart-font-import" id="smartFontImport">Importar fonte</button></div>
+        </div>
+        <div class="fs-smart-size-tool"><button type="button" id="smartSmaller" aria-label="Diminuir tamanho">−</button><input type="number" min="12" max="500" id="smartSize" aria-label="Tamanho da fonte"><button type="button" id="smartLarger" aria-label="Aumentar tamanho">+</button></div>
+        <label class="fs-smart-color-tool" title="Cor do texto"><span class="fs-smart-color-letter" aria-hidden="true">A</span><input type="color" id="smartColor" aria-label="Cor do texto"></label>
+        <button type="button" id="smartBold" aria-label="Negrito" title="Negrito"><b>B</b></button>
+        <button type="button" id="smartItalic" aria-label="Itálico" title="Itálico"><i>I</i></button>
+        <button type="button" id="smartUnder" aria-label="Sublinhado" title="Sublinhado"><span style="text-decoration:underline">U</span></button>
+        <button type="button" id="smartStrike" aria-label="Tachado" title="Tachado"><span style="text-decoration:line-through">S</span></button>
+        <button type="button" id="smartCase" aria-label="Maiúsculas" title="Maiúsculas">aA</button>
+        <button type="button" id="smartJustify" class="fs-smart-justify" aria-label="Alinhamento" title="Alinhamento"><span></span><span></span><span></span></button>
+        <div class="fs-smart-tool-popover"><button type="button" id="smartEffects" aria-controls="smartEffectMenu" aria-expanded="false">Efeitos</button><div id="smartEffectMenu" class="fs-smart-effect-menu" hidden><div class="field"><label for="smartStroke">Contorno</label><input type="range" id="smartStroke" min="0" max="18"></div><div class="field"><label for="smartStrokeColor">Cor do contorno</label><input type="color" id="smartStrokeColor"></div><label class="fs-smart-shadow-choice"><input type="checkbox" id="smartShadow"> Sombra</label></div></div>
+      </div>
+      <div class="fs-smart-stage-wrap"><div class="fs-smart-stage" id="smartAdminStage" data-format="${fmt}">${d.url?'<img class="fs-smart-stage-img" src="'+escapeHtml(d.url)+'" alt="Arte PNG">':''}</div></div>
+      <p class="muted">Clique para selecionar. Arraste o texto para mover, as alças laterais para ajustar a largura e o círculo do canto para alterar o tamanho. Dois cliques para digitar.</p>
     </section>
     <section class="card fs-smart-inspector"><h2>Camadas de texto</h2>
       <button type="button" class="btn btn-primary btn-full" id="smartAddLayer" ${d.type==='standard'?'disabled':''}>＋ Adicionar texto</button>
@@ -3251,10 +3266,7 @@ function adminSmartView(){
       <div id="smartLayerEmpty" class="muted">Selecione ou adicione um texto.</div>
       <div class="form fs-smart-panel" id="smartLayerControls" hidden>
         <div class="field"><label for="smartText">Conteúdo</label><textarea id="smartText" maxlength="400" rows="3"></textarea></div>
-        <div class="field"><label for="smartFont">Fonte</label><select id="smartFont"></select><input id="smartFontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden><button type="button" class="btn" id="smartFontImport">Importar fonte</button></div>
-        <div class="fs-smart-pair"><div class="field"><label for="smartSize">Tamanho</label><input type="number" min="12" max="500" id="smartSize"></div><div class="field"><label for="smartColor">Cor</label><input type="color" id="smartColor"></div></div>
-        <div class="fs-smart-pair"><div class="field"><label for="smartStroke">Contorno</label><input type="number" id="smartStroke" min="0" max="18"></div><div class="field"><label for="smartStrokeColor">Cor do contorno</label><input type="color" id="smartStrokeColor"></div></div>
-        <div class="fs-smart-permissions"><label><input type="checkbox" id="smartShadow"> Aplicar sombra</label><strong>Permissões do cliente</strong><label><input type="checkbox" id="smartCanEdit"> Editar conteúdo</label><label><input type="checkbox" id="smartCanMove"> Mover texto</label><label><input type="checkbox" id="smartCanResize"> Redimensionar</label></div>
+        <div class="fs-smart-permissions"><strong>Permissões do cliente</strong><label><input type="checkbox" id="smartCanEdit"> Editar conteúdo</label><label><input type="checkbox" id="smartCanMove"> Mover texto</label><label><input type="checkbox" id="smartCanResize"> Redimensionar</label></div>
         <button class="btn" type="button" id="smartRemoveLayer">Excluir camada</button>
       </div>
     </section>
@@ -3264,16 +3276,51 @@ function mountSmartAdmin(){
   const d=app.smartAdmin,stage=$('smartAdminStage');if(!d||!stage)return;
   const controls={text:'smartText',font:'smartFont',size:'smartSize',color:'smartColor',stroke:'smartStroke',strokeColor:'smartStrokeColor',shadow:'smartShadow',canEdit:'smartCanEdit',canMove:'smartCanMove',canResize:'smartCanResize'};
   const current=()=>d.model.layers.find(l=>l.id===d.selected);
-  function refreshFonts(){const select=$('smartFont');select.replaceChildren();for(const f of [...SMART_FONTS.map(name=>({id:name,label:name})),...d.model.fonts]){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o)}}
+  function fontOptions(){return [...SMART_FONT_CATALOG.map(f=>({id:f.name,label:f.name,category:f.category})),...['Arial','Georgia'].map(name=>({id:name,label:name,category:'Fontes do dispositivo'})),...d.model.fonts.map(f=>({...f,category:'Importadas'}))]}
+  function updateFontTrigger(){const selected=current();const label=$('smartFontCurrent');const name=selected?.font;label.textContent=fontOptions().find(f=>f.id===name)?.label||'Escolher fonte';const style=smartFontStyle(name||'Montserrat',selected?.weight);label.style.fontFamily=style.family+', sans-serif';label.style.fontWeight=style.weight;
+    for(const item of $('smartFontList').querySelectorAll('[role="option"]'))item.setAttribute('aria-selected',String(item.dataset.font===name));
+  }
+  function drawFontList(){
+    const list=$('smartFontList'),query=$('smartFontSearch').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    list.replaceChildren();let group=null;
+    for(const f of fontOptions()){
+      if(query&&!f.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(query))continue;
+      if(group!==f.category){group=f.category;const head=document.createElement('div');head.className='fs-smart-font-section';head.textContent=group;list.append(head)}
+      const btn=document.createElement('button');btn.type='button';btn.className='fs-smart-font-option';btn.dataset.font=f.id;btn.setAttribute('role','option');btn.setAttribute('aria-selected',String(current()?.font===f.id));
+      const name=document.createElement('span'),sample=document.createElement('span');name.className='fs-font-label';name.textContent=f.label;sample.className='fs-font-sample';sample.textContent='Ação, café, você — R$ 129';const style=smartFontStyle(f.id,smartFontDefaultWeight(f.id));sample.style.fontFamily=style.family+', sans-serif';sample.style.fontWeight=style.weight;btn.append(name,sample);
+      btn.onclick=async()=>{const chosen=current();if(!chosen)return;btn.disabled=true;try{await loadSmartFonts({...d.model,layers:[{...chosen,font:f.id,weight:smartFontDefaultWeight(f.id)}]});if(app.smartAdmin!==d||current()?.id!==chosen.id)return;const select=$('smartFont');select.value=f.id;select.dispatchEvent(new Event('input',{bubbles:true}));closeFontMenu();}catch{toast('Não foi possível carregar essa fonte. Tente novamente.')}finally{btn.disabled=false}};list.append(btn);
+    }
+    if(!list.childElementCount){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nenhuma fonte encontrada.';list.append(empty)}
+  }
+  function closeFontMenu(){$('smartFontMenu').hidden=true;$('smartFontPicker').setAttribute('aria-expanded','false');}
+  function refreshFonts(){const select=$('smartFont');select.replaceChildren();for(const f of fontOptions()){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o)}if(!$('smartFontMenu').hidden)drawFontList();updateFontTrigger();}
+  $('smartFontPicker').onclick=()=>{if(!$('smartFontMenu').hidden)return closeFontMenu();closeEffects();$('smartFontMenu').hidden=false;$('smartFontPicker').setAttribute('aria-expanded','true');$('smartFontSearch').value='';drawFontList();};
+  $('smartFontSearch').oninput=drawFontList;
+  $('smartFontMenu').addEventListener('keydown',e=>{if(e.key==='Escape'){closeFontMenu();$('smartFontPicker').focus()}});
   function refreshList(){
     const list=$('smartLayerList');list.replaceChildren();if(d.type!=='editable')return;
     for(const l of d.model.layers){let b=document.createElement('button');b.type='button';b.className='fs-smart-layer-row'+(d.selected===l.id?' active':'');const span=document.createElement('span');span.textContent=l.text||'Texto vazio';b.append(span);b.onclick=()=>app.smartStage?.select(l.id);list.append(b)}
   }
   function refreshControls(l=current()){
-    if(!l||d.type!=='editable'){d.selected=null;$('smartLayerControls').hidden=true;$('smartLayerEmpty').hidden=false;return;}
-    $('smartLayerControls').hidden=false;$('smartLayerEmpty').hidden=true;
+    if(!l||d.type!=='editable'){d.selected=null;closeFontMenu();closeEffects();$('smartToolbar').hidden=true;$('smartLayerControls').hidden=true;$('smartLayerEmpty').hidden=false;return;}
+    $('smartToolbar').hidden=false;$('smartLayerControls').hidden=false;$('smartLayerEmpty').hidden=true;
     for(const [key,id] of Object.entries(controls)){let el=$(id);if(el.type==='checkbox')el.checked=!!l[key];else if(document.activeElement!==el)el.value=l[key];}
+    updateFontTrigger();updateToolbar(l);
   }
+  function closeEffects(){$('smartEffectMenu').hidden=true;$('smartEffects').setAttribute('aria-expanded','false');}
+  function updateToolbar(l){
+    const color=$('smartColor');color.parentElement.style.setProperty('--smart-color',l.color);
+    for(const [id,on] of [['smartBold',Number(l.weight)>=600],['smartItalic',l.italic],['smartUnder',l.underline],['smartStrike',l.strike],['smartCase',l.uppercase]])$(id).setAttribute('aria-pressed',String(!!on));
+    const align=$('smartJustify');align.dataset.align=l.align;align.setAttribute('aria-label','Alinhamento: '+({left:'esquerda',center:'centro',right:'direita'}[l.align]||'centro')+'. Clique para alternar');
+  }
+  function patchStyle(values){const l=current();if(!l)return;app.smartStage?.flush();Object.assign(l,values);app.smartStage?.refresh();refreshControls(l);refreshList();}
+  for(const [id,key] of [['smartItalic','italic'],['smartUnder','underline'],['smartStrike','strike'],['smartCase','uppercase']])$(id).onclick=()=>{const l=current();if(l)patchStyle({[key]:!l[key]})};
+  $('smartBold').onclick=()=>{const l=current();if(l)patchStyle({weight:Number(l.weight)>=600?'400':'700'})};
+  $('smartJustify').onclick=()=>{const l=current();if(l)patchStyle({align:{left:'center',center:'right',right:'left'}[l.align]||'center'})};
+  $('smartSmaller').onclick=()=>{const l=current();if(l)patchStyle({size:Math.max(12,l.size-2)})};
+  $('smartLarger').onclick=()=>{const l=current();if(l)patchStyle({size:Math.min(500,l.size+2)})};
+  $('smartEffects').onclick=()=>{const menu=$('smartEffectMenu');if(!menu.hidden)return closeEffects();closeFontMenu();menu.hidden=false;$('smartEffects').setAttribute('aria-expanded','true')};
+  $('smartEffectMenu').addEventListener('keydown',e=>{if(e.key==='Escape'){closeEffects();$('smartEffects').focus()}});
   function mount(){
     disposeSmartStage();if(d.type==='editable')app.smartStage=createSmartLayerEditor(stage,d.model,{admin:true,onChange:()=>refreshList(),onSelect:l=>{d.selected=l?.id||null;refreshControls(l);refreshList()}});
     $('smartAddLayer').disabled=d.type==='standard';refreshFonts();refreshList();refreshControls();if(d.selected)app.smartStage?.select(d.selected);
@@ -3285,7 +3332,7 @@ function mountSmartAdmin(){
   $('smartAddLayer').onclick=()=>{if(d.model.layers.length>=30)return toast('Limite de 30 textos por filtro.');const l=smartLayer('Novo texto',{y:Math.round(d.height*.48)});d.model.layers.push(l);app.smartStage?.select(l.id);app.smartStage?.refresh();};
   $('smartRemoveLayer').onclick=()=>{const i=d.model.layers.findIndex(l=>l.id===d.selected);if(i>=0){d.model.layers.splice(i,1);app.smartStage?.select(null);app.smartStage?.refresh()}};
   for(const [key,id] of Object.entries(controls)){
-    const el=$(id);const number=el.type==='number';el.addEventListener(number?'change':'input',()=>{const l=current();if(!l)return;const val=el.type==='checkbox'?el.checked:number?Number(el.value):el.value;l[key]=val;const sanitized=normalizeSmartTemplate(d.model,d.height);if(sanitized)Object.assign(l,sanitized.layers.find(x=>x.id===l.id));app.smartStage?.refresh();refreshList();});
+    const el=$(id);const number=el.type==='number'||el.type==='range';el.addEventListener(el.type==='number'?'change':'input',()=>{const l=current();if(!l)return;const val=el.type==='checkbox'?el.checked:number?Number(el.value):el.value;l[key]=val;if(key==='font')l.weight=smartFontDefaultWeight(val);const sanitized=normalizeSmartTemplate(d.model,d.height);if(sanitized)Object.assign(l,sanitized.layers.find(x=>x.id===l.id));app.smartStage?.refresh();refreshList();if(key==='font')updateFontTrigger();updateToolbar(l);});
   }
   $('smartFontImport').onclick=()=>$('smartFontFile').click();
   $('smartFontFile').onchange=async e=>{try{if(d.model.fonts.length>=3)throw Error('Até 3 fontes personalizadas por filtro.');const f=await readSmartFont(e.target.files[0]);if(app.smartAdmin!==d)return;d.model.fonts.push(f);if(current())current().font=f.id;refreshFonts();refreshControls();app.smartStage?.refresh();toast('Fonte importada. Use apenas arquivos com licença de uso apropriada.')}catch(error){toast(errorMessage(error))}finally{e.target.value=''}};

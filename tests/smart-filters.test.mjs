@@ -63,3 +63,29 @@ test('cadastro simplificado oculta campos técnicos e mantém controles essencia
   const saved=normalizeSmartTemplate(template(1920,[l])).layers[0];
   for(const key of ['weight','align','x','y','width','lineHeight'])assert.equal(saved[key],l[key]);
 });
+test('alças laterais mudam apenas caixa e quebra de linha, sem mudar tamanho da fonte',()=>{
+ const old=globalThis.document;globalThis.document={createElement:t=>new FakeElement(t),fonts:null};
+ try{
+ const stage=new FakeElement('stage'),model=template(1920,[smartLayer('Cliente de Nome da Cidade/PR',{x:90,y:120,width:300,size:80})]),editor=createSmartLayerEditor(stage,model,{admin:true}),root=stage.children[0],hit=root.children[1].children[0],box=root.children[2],left=box.children[2],right=box.children[3];
+ root.fire('pointerdown',{target:hit});root.fire('pointerup',{target:hit});
+ const layer=model.layers[0],before=wrapSmartText(mockCtx(),layer).length;
+ root.fire('pointerdown',{target:right,clientX:130});root.fire('pointermove',{target:right,clientX:230});root.fire('pointerup',{target:right});
+ assert.equal(layer.width,600);assert.equal(layer.size,80);assert.equal(layer.x,90);assert.ok(wrapSmartText(mockCtx(),layer).length<before);
+ root.fire('pointerdown',{target:left,clientX:30});root.fire('pointermove',{target:left,clientX:40});root.fire('pointerup',{target:left});
+ assert.equal(layer.x,120);assert.equal(layer.width,570);assert.equal(layer.size,80);editor.destroy();
+ }finally{globalThis.document=old}
+});
+test('estilos da barra são preservados e renderizados com acentos, sem alterar conteúdo original',()=>{
+ const l=smartLayer('ação e café',{font:'Open Sans Extra Bold',weight:'800',italic:true,underline:true,strike:true,uppercase:true});
+ const t=normalizeSmartTemplate(template(1350,[l])),saved=t.layers[0],ctx=mockCtx();ctx.rects=[];ctx.fillRect=(...p)=>ctx.rects.push(p);
+ assert.equal(saved.text,'ação e café');assert.equal(saved.weight,'800');assert.equal(saved.italic,true);
+ drawSmartLayers(ctx,t);assert.equal(ctx.calls[0][0],'AÇÃO E CAFÉ');assert.match(ctx.font,/italic 800px|italic 800 82px/);assert.equal(ctx.rects.length,2);
+ assert.match(src,/id="smartToolbar"/);assert.match(src,/id="smartFontSearch"/);assert.match(src,/id="smartEffects"/);
+});
+test('catálogo de fontes local contém arquivos verificados para português',()=>{
+ const coverage=JSON.parse(readFileSync(new URL('../assets/smart-fonts/coverage.json',import.meta.url),'utf8'));
+ assert.ok(SMART_FONTS.length>=65);assert.ok(coverage.files.length>=60);
+ assert.match(coverage.required,/ÁÀÂÃÉÊÍÓÔÕÚÜÇ/);assert.match(coverage.required,/áàâãéêíóôõúüç/);
+ const sheet=readFileSync(new URL('../assets/smart-fonts/fonts.css',import.meta.url),'utf8');
+ for(const f of coverage.files){assert.match(sheet,new RegExp(f.file.replace('.','\\.')));const data=readFileSync(new URL('../assets/smart-fonts/'+f.file,import.meta.url));assert.equal(data.subarray(0,4).toString(),'wOF2');assert.equal(data.length,f.bytes);}
+});

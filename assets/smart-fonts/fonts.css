@@ -1,0 +1,86 @@
+/* Self-hosted Latin subsets with Portuguese coverage; see individual license files. */
+@font-face{font-family:"FS-montserrat";src:url("./montserrat-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-montserrat";src:url("./montserrat-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-poppins";src:url("./poppins-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-poppins";src:url("./poppins-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-inter";src:url("./inter-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-inter";src:url("./inter-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-dm-sans";src:url("./dm-sans-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-dm-sans";src:url("./dm-sans-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-lato";src:url("./lato-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-lato";src:url("./lato-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-manrope";src:url("./manrope-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-manrope";src:url("./manrope-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-nunito";src:url("./nunito-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-nunito";src:url("./nunito-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-raleway";src:url("./raleway-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-raleway";src:url("./raleway-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-roboto";src:url("./roboto-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-roboto";src:url("./roboto-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-space-grotesk";src:url("./space-grotesk-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-space-grotesk";src:url("./space-grotesk-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-work-sans";src:url("./work-sans-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-work-sans";src:url("./work-sans-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-jost";src:url("./jost-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-jost";src:url("./jost-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-carlito";src:url("./carlito-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-carlito";src:url("./carlito-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-ibm-plex-sans";src:url("./ibm-plex-sans-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-ibm-plex-sans";src:url("./ibm-plex-sans-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-oswald";src:url("./oswald-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-oswald";src:url("./oswald-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-bebas-neue";src:url("./bebas-neue-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-barlow-condensed";src:url("./barlow-condensed-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-barlow-condensed";src:url("./barlow-condensed-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-bodoni-moda";src:url("./bodoni-moda-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-bodoni-moda";src:url("./bodoni-moda-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-playfair-display";src:url("./playfair-display-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-playfair-display";src:url("./playfair-display-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-cormorant-garamond";src:url("./cormorant-garamond-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-cormorant-garamond";src:url("./cormorant-garamond-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-lora";src:url("./lora-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-lora";src:url("./lora-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-merriweather";src:url("./merriweather-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-merriweather";src:url("./merriweather-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-fraunces";src:url("./fraunces-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-fraunces";src:url("./fraunces-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-eczar";src:url("./eczar-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-eczar";src:url("./eczar-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-caveat";src:url("./caveat-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-caveat";src:url("./caveat-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-dm-mono";src:url("./dm-mono-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-allura";src:url("./allura-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-anton";src:url("./anton-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-league-spartan";src:url("./league-spartan-variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;}
+@font-face{font-family:"FS-archivo-black";src:url("./archivo-black-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-questrial";src:url("./questrial-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-alice";src:url("./alice-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-shrikhand";src:url("./shrikhand-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-chau-philomene-one";src:url("./chau-philomene-one-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-belleza";src:url("./belleza-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-chewy";src:url("./chewy-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-quicksand";src:url("./quicksand-variable.woff2") format("woff2");font-style:normal;font-weight:300 700;font-display:swap;}
+@font-face{font-family:"FS-dm-serif-display";src:url("./dm-serif-display-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-great-vibes";src:url("./great-vibes-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-fredoka";src:url("./fredoka-variable.woff2") format("woff2");font-style:normal;font-weight:300 700;font-display:swap;}
+@font-face{font-family:"FS-rajdhani";src:url("./rajdhani-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-abril-fatface";src:url("./abril-fatface-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-bangers";src:url("./bangers-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-libre-baskerville";src:url("./libre-baskerville-variable.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;}
+@font-face{font-family:"FS-special-elite";src:url("./special-elite-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-press-start-2p";src:url("./press-start-2p-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-arimo";src:url("./arimo-variable.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;}
+@font-face{font-family:"FS-pacifico";src:url("./pacifico-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-dancing-script";src:url("./dancing-script-variable.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;}
+@font-face{font-family:"FS-lobster";src:url("./lobster-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-satisfy";src:url("./satisfy-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-yellowtail";src:url("./yellowtail-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-cinzel";src:url("./cinzel-variable.woff2") format("woff2");font-style:normal;font-weight:400 900;font-display:swap;}
+@font-face{font-family:"FS-rubik";src:url("./rubik-variable.woff2") format("woff2");font-style:normal;font-weight:300 900;font-display:swap;}
+@font-face{font-family:"FS-kalam";src:url("./kalam-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-sacramento";src:url("./sacramento-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-righteous";src:url("./righteous-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-pathway-gothic-one";src:url("./pathway-gothic-one-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-open-sans";src:url("./open-sans-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:"FS-open-sans";src:url("./open-sans-700.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:"FS-open-sans";src:url("./open-sans-800.woff2") format("woff2");font-style:normal;font-weight:800;font-display:swap;}
