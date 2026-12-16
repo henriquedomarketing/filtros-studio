@@ -384,7 +384,7 @@ function filters(){
     </select></label>
     <span class="filter-library-count">${visible.length} ${visible.length===1?'filtro encontrado':'filtros encontrados'}</span>
   </div>`;
-  return header('BIBLIOTECA','Filtros PNG','Gerencie categorias e envie os filtros de cada empresa em um só lugar.','<div class="actions">'+button('Cadastrar filtro','smart-admin-new')+button('Enviar PNG','add-filter')+'</div>')+
+  return header('BIBLIOTECA','Filtros PNG','Gerencie categorias e envie os filtros de cada empresa em um só lugar.','<div class="actions">'+button('Cadastrar filtro','smart-admin-new')+'</div>')+
     categoriesSection()+
     `<div class="card filter-library-section">
       <div class="toolbar"><div><h2>Filtros cadastrados</h2><p class="muted">Clique em um PNG para ampliar, substituir, mudar a categoria ou excluir.</p></div></div>

@@ -89,3 +89,10 @@ test('catálogo de fontes local contém arquivos verificados para português',()
  const sheet=readFileSync(new URL('../assets/smart-fonts/fonts.css',import.meta.url),'utf8');
  for(const f of coverage.files){assert.match(sheet,new RegExp(f.file.replace('.','\\.')));const data=readFileSync(new URL('../assets/smart-fonts/'+f.file,import.meta.url));assert.equal(data.subarray(0,4).toString(),'wOF2');assert.equal(data.length,f.bytes);}
 });
+test('permissões têm caixas fixas em coluna alinhada e cadastro unificado na biblioteca',()=>{
+ assert.match(css,/\.fs-smart-permissions label\{[^}]*grid-template-columns:18px minmax\(0,1fr\)[^}]*text-align:left/);
+ assert.match(css,/\.fs-smart-panel \.fs-smart-permissions input\[type=checkbox\]\{[^}]*width:18px!important[^}]*margin:0!important/);
+ assert.match(src,/button\('Cadastrar filtro','smart-admin-new'\)/);
+ assert.doesNotMatch(src,/button\('Enviar PNG','add-filter'\)/);
+ assert.match(src,/id="smartPNG" type="file"/);
+});
