@@ -17,10 +17,10 @@ const wrapCode=between('function photoTextWrap(ctx,text,maxWidth){','function ph
 const drawCode=between('function photoTextDraw(ctx,item){','async function photoTextFinish(){');
 
 test('A foto final é simples e mantém somente as ações solicitadas',()=>{
-  for(const action of ['photo-edit','photo-save','photo-retake'])
+  for(const action of ['photo-save','photo-retake'])
     assert.match(preview,new RegExp('data-act="'+action+'"'));
   assert.doesNotMatch(preview,/Sua foto ficou pronta|FOTO FINALIZADA|photo-change-filter|photo-share/);
-  assert.match(preview,/fs-result-premium/);
+  assert.doesNotMatch(preview,/fs-result-premium|data-act="photo-edit"/);
   assert.match(css,/\.fs-result-premium/);
 });
 test('Editor oferece fontes, cores, estilos e texto livre',()=>{

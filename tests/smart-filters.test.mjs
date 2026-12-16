@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, SMART_FONTS} from '../smart-filters.js';
+const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../smart-filters.css',import.meta.url),'utf8');
+const template=(h=1920,layers=[smartLayer('Oferta')])=>({version:1,height:h,layers,fonts:[]});
+const mockCtx=()=>({font:'',calls:[],measureText(t){return {width:[...t].length*20}},save(){},restore(){},clearRect(){},fillText(...p){this.calls.push(p)},strokeText(){}});
+test('PNG antigo não ganha camadas ou muda de formato',()=>{assert.equal(normalizeSmartTemplate(null),null);assert.equal(cloneSmartTemplate(null,1350),null);assert.equal(normalizeSmartTemplate({version:2,layers:[],height:1920}),null);});
+test('Stories e Feed mudam a posição proporcional sem alterar o original',()=>{const original=template(1920,[smartLayer('Oferta',{y:960})]);const out=cloneSmartTemplate(original,1350);assert.equal(out.height,1350);assert.equal(out.layers[0].y,675);out.layers[0].text='Outra oferta';assert.equal(original.layers[0].text,'Oferta');});
+test('validação de camadas restringe cor, fontes, limites e permissões',()=>{const t=template(1350,[smartLayer('X',{font:'<script>',color:'url()',size:999,stroke:-1,width:99999,canEdit:'true',canMove:false,canResize:true})]);const l=normalizeSmartTemplate(t).layers[0];assert.equal(l.size,500);assert.equal(l.width,1080);assert.equal(l.stroke,0);assert.equal(l.color,'#ffffff');assert.equal(l.font,'Montserrat');assert.equal(l.canEdit,false);assert.equal(l.canMove,false);assert.equal(l.canResize,true);assert.ok(SMART_FONTS.length>=26)});
+test('quebra de linha e alinhamento são os mesmos no canvas de preview e exportação',()=>{const ctx=mockCtx(),l=smartLayer('Gol 2020\nR$ 45.900',{x:90,y:120,width:900,size:80,font:'Arial',align:'center',lineHeight:1.25});assert.deepEqual(wrapSmartText(ctx,l),['Gol 2020','R$ 45.900']);drawSmartLayers(ctx,template(1350,[l]));assert.deepEqual(ctx.calls,[['Gol 2020',540,120],['R$ 45.900',540,220]]);});
+test('integração preserva câmera e enquadramento e exporta textos depois do PNG',()=>{
+  const finish=src.slice(src.indexOf('async function finishPhotoFraming()'),src.indexOf('const PHOTO_TEXT_FONTS'));
+  assert.ok(finish.indexOf('drawFramedSource(ctx,source')<finish.indexOf('ctx.drawImage(overlay'));
+  assert.ok(finish.indexOf('ctx.drawImage(overlay')<finish.indexOf('drawSmartLayers(ctx,d.smartTemplate)'));
+  assert.match(src,/mountCameraSmart\(filter,format.height\)/);assert.match(src,/mountFramingSmart\(\)/);
+  assert.match(src,/resetSmartSession\(\)/); assert.match(css,/fs-smart-layer-root[^\n]*pointer-events:none/);
+  const preview=src.slice(src.indexOf('function previewView()'),src.indexOf('function supportContactMarkup()'));assert.doesNotMatch(preview,/data-act="photo-edit"/);assert.match(preview,/data-act="photo-save"/);
+});
+class FakeElement {
+ constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};this.ctx=mockCtx();this.clientWidth=360;this.hidden=false}
+ append(...nodes){this.children.push(...nodes);for(const n of nodes)n.parent=this}
+ remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)}
+ addEventListener(k,f){(this.events[k]||=[]).push(f)}
+ removeEventListener(k,f){this.events[k]=(this.events[k]||[]).filter(z=>z!==f)}
+ setAttribute(k,v){this[k]=v}
+ closest(k){return k==='[data-layer]'&&this.dataset.layer?this:null}
+ contains(target){return target===this||this.children.some(c=>c.contains(target))}
+ getContext(){return this.ctx}
+ getBoundingClientRect(){return {left:0,top:0,width:360,height:640}}
+ setPointerCapture(){}
+ focus(){}
+ select(){}
+ blur(){}
+ fire(k,fields={}){const e={target:this,type:k,button:0,pointerId:1,clientX:100,clientY:100,preventDefault(){},stopPropagation(){},...fields};for(const cb of this.events[k]||[])cb(e)}
+}
+test('gestos do cliente respeitam bloqueios e restauração sem modificar filtro original',()=>{
+ const previous=globalThis.document;globalThis.document={createElement:tag=>new FakeElement(tag),fonts:null};
+ try{
+  const stage=new FakeElement('stage'),original=template(1920,[smartLayer('Oferta',{canMove:false,canEdit:true,canResize:false,x:90,y:120})]),model=cloneSmartTemplate(original);
+  const editor=createSmartLayerEditor(stage,model,{original});const root=stage.children[0],hit=root.children[1].children[0],sel=root.children[2],entry=root.children[3];
+  root.fire('pointerdown',{target:hit,clientX:180,clientY:80});root.fire('pointermove',{target:hit,clientX:230,clientY:110});root.fire('pointerup',{target:hit,clientX:230,clientY:110});
+  assert.equal(model.layers[0].x,90);assert.equal(model.layers[0].y,120);assert.equal(sel.children[0].hidden,true);
+  root.fire('pointerdown',{target:hit});root.fire('pointerup',{target:hit});root.fire('pointerdown',{target:hit});root.fire('pointerup',{target:hit});assert.equal(entry.hidden,false);
+  entry.value='Novo preço\nR$ 10';entry.fire('input');editor.flush();assert.equal(model.layers[0].text,'Novo preço\nR$ 10');assert.equal(original.layers[0].text,'Oferta');
+  sel.children[1].onclick({stopPropagation(){}});assert.equal(model.layers[0].text,'Oferta');editor.destroy();
+ }finally{globalThis.document=previous}
+});
+test('texto móvel pode ser arrastado e redimensionado sem alterar moldura ou foto',()=>{
+ const old=globalThis.document;globalThis.document={createElement:t=>new FakeElement(t),fonts:null};
+ try{
+ const stage=new FakeElement('stage'),model=template(1920,[smartLayer('A',{x:90,y:120,size:80})]),editor=createSmartLayerEditor(stage,model),root=stage.children[0],hit=root.children[1].children[0],handle=root.children[2].children[0];
+ root.fire('pointerdown',{target:hit,clientX:100,clientY:100});root.fire('pointermove',{target:hit,clientX:145,clientY:130});root.fire('pointerup',{target:hit});assert.equal(model.layers[0].x,225);assert.equal(model.layers[0].y,210);
+ root.fire('pointerdown',{target:handle,clientX:100,clientY:100});root.fire('pointermove',{target:handle,clientX:155,clientY:120});root.fire('pointerup',{target:handle});assert.ok(model.layers[0].size>80);editor.destroy()
+ }finally{globalThis.document=old}
+});

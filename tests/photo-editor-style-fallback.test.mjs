@@ -16,8 +16,10 @@ test('Safari recebe o CSS do editor mesmo quando arquivo CSS não carrega',()=>{
 test('Visualização da foto pronta mantém tamanhos e botões grandes',()=>{
   assert.match(css,/\.fs-result-picture\{/);
   assert.match(css,/\.fs-result-premium\{/);
-  for(const action of ['photo-edit','photo-save','photo-retake'])
+  for(const action of ['photo-save','photo-retake'])
     assert.match(js,new RegExp('data-act="'+action+'"'));
+  const result=js.slice(js.indexOf('function previewView()'),js.indexOf('function supportContactMarkup()'));
+  assert.doesNotMatch(result,/data-act="photo-edit"/);
 });
 test('Edição móvel possui foto enquadrada, controles e campo legível',()=>{
   for(const name of ['fs-photo-editor','fs-edit-stage','fs-edit-panel','fs-edit-inline-input','fs-edit-fonts'])

@@ -32,10 +32,10 @@ test('Sair remove a sessão do Safari mesmo com erro remoto, e guarda a decisão
   let rendered=false,called=false,scope;
   const api={auth:{signOut:async options=>{called=true;scope=options.scope;return {error:new Error('offline')}}}};
   const factory=new Function('SUPABASE_URL','localStorage','sessionStorage','api','app',
-    'stopCamera','clearCapturedPhoto','clearGalleryPhoto','render',
+    'stopCamera','clearCapturedPhoto','clearGalleryPhoto','render','resetSmartSession','clearSmartAdmin','smartThumbs','clearSmartThumb',
     storageHelpers+logoutImplementation+'return {logoutCurrentBrowser,wasExplicitlyLoggedOut,clearStoredAuthSession,setExplicitLogout}');
   const session=factory('https://imfgumnpbxhbrjlkiphf.supabase.co',local,tab,api,app,
-    ()=>{},()=>{},()=>{},()=>{rendered=true;});
+    ()=>{},()=>{},()=>{},()=>{rendered=true;},()=>{},()=>{},new Map(),()=>{});
   await session.logoutCurrentBrowser();
   assert.equal(called,true);
   assert.equal(scope,'local');

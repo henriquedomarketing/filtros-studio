@@ -36,7 +36,9 @@ test('validação, lote e substituição aceitam as duas proporções PNG',()=>{
 });
 
 test('a mesma proporção guia visor, captura e sobreposição sem esticar',()=>{
-  assert.match(app,/applyCameraFilterFormat\(filterFormatOrLegacy\(img\.naturalWidth,img\.naturalHeight\)\)/);
+  assert.match(app,/const format=filterFormatOrLegacy\(img\.naturalWidth,img\.naturalHeight\)/);
+  assert.match(app,/applyCameraFilterFormat\(format\)/);
+  assert.match(app,/mountCameraSmart\(filter,format.height\)/);
   assert.match(app,/canvas\.width=d\.format\.width;canvas\.height=d\.format\.height/);
   assert.match(app,/drawFramedSource\(ctx,source,canvas\.width,canvas\.height,d\)/);
   assert.match(app,/ctx\.drawImage\(overlay,0,0,canvas\.width,canvas\.height\)/);

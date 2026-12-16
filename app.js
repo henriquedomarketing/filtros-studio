@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
+import { SMART_FONTS, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216';
 
 // Publishable browser configuration. NEVER add a service_role/secret key to this file.
 const SUPABASE_URL = 'https://imfgumnpbxhbrjlkiphf.supabase.co';
@@ -76,6 +77,7 @@ function clearCapturedPhoto(){
 // Reentrada na câmera = nova sessão. Nunca reutilizar a foto anterior da galeria,
 // o arquivo exportado, a câmera frontal anterior ou o filtro escolhido na última captura.
 function resetCameraSession(categoryId=app.selectedCategory){
+  resetSmartSession();
   stopCamera();
   clearCapturedPhoto();
   clearGalleryPhoto();
@@ -95,7 +97,7 @@ function exitAdminTest(){
   app.selectedCategory=null;app.selectedFilter=null;
   render();window.scrollTo(0,0);
 }
-function navigate(page){document.body.classList.remove('mobile-menu-lock');if(app.page==='camera'&&page!=='camera')stopCamera();if(page!=='preview')clearCapturedPhoto();if(page!=='camera')clearGalleryPhoto();app.page=page;app.selectedFilter=null;render();window.scrollTo(0,0);}
+function navigate(page){if(app.page==='smart-admin'&&page!=='smart-admin')clearSmartAdmin();document.body.classList.remove('mobile-menu-lock');if(app.page==='camera'&&page!=='camera')stopCamera();if(page!=='preview')clearCapturedPhoto();if(page!=='camera')clearGalleryPhoto();app.page=page;app.selectedFilter=null;render();window.scrollTo(0,0);}
 function studioCredits(extraClass=''){
   return `<footer class="studio-credits ${extraClass}" aria-label="Créditos do aplicativo">
     <span>Desenvolvido por <strong>@henriquedomarketing</strong></span>
@@ -382,7 +384,7 @@ function filters(){
     </select></label>
     <span class="filter-library-count">${visible.length} ${visible.length===1?'filtro encontrado':'filtros encontrados'}</span>
   </div>`;
-  return header('BIBLIOTECA','Filtros PNG','Gerencie categorias e envie os filtros de cada empresa em um só lugar.',button('Enviar PNG','add-filter'))+
+  return header('BIBLIOTECA','Filtros PNG','Gerencie categorias e envie os filtros de cada empresa em um só lugar.','<div class="actions">'+button('Cadastrar filtro','smart-admin-new')+button('Enviar PNG','add-filter')+'</div>')+
     categoriesSection()+
     `<div class="card filter-library-section">
       <div class="toolbar"><div><h2>Filtros cadastrados</h2><p class="muted">Clique em um PNG para ampliar, substituir, mudar a categoria ou excluir.</p></div></div>
@@ -395,6 +397,7 @@ function filters(){
         <div class="filter-card-info">
           <b title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</b>
           <small title="${escapeHtml(companyName(f.company_id))} · ${escapeHtml(categoryName(f.category_id))}">${escapeHtml(companyName(f.company_id))} · ${escapeHtml(categoryName(f.category_id))}</small>
+          ${f.active===false?'<small>Rascunho</small>':f.smart_template?'<small>Textos editáveis</small>':''}
           <button type="button" class="small-action filter-card-manage" data-act="view-filter" data-id="${escapeHtml(f.id)}">Visualizar e editar</button>
         </div>
       </article>`).join('')}</div>`:'<div class="empty">Nenhum filtro nesta seleção. Escolha outra empresa ou categoria.</div>'}
@@ -419,7 +422,7 @@ function testFilters(){
         ${category?'<button type="button" class="btn btn-primary" data-act="start-admin-test">◉ Abrir câmera para testar</button>':'<button type="button" class="btn btn-primary" disabled>◉ Abrir câmera para testar</button>'}
       </div>
       ${thumbs?`<div class="admin-test-filter-thumbs" aria-label="Filtros nesta categoria">${thumbs}</div>`:'<p class="muted admin-test-empty">Sem filtros ativos nesta categoria. Cadastre um PNG em Filtros PNG e volte para testar.</p>'}
-      <p class="admin-test-explanation">Fotografe, importe imagens da galeria, alterne filtros e gere o resultado em 1080 × 1920. Você permanece conectado como administrador, sem alterar cadastros.</p>
+      <p class="admin-test-explanation">Fotografe, importe imagens da galeria, alterne filtros e gere o resultado em Stories ou Feed. Você permanece conectado como administrador, sem alterar cadastros.</p>
     </div>`;
 }
 function finance(){const pending=app.invoices.filter(x=>x.status==='pending'),paid=app.invoices.filter(x=>x.status==='paid'),late=pending.filter(x=>x.due_date<today());return header('COBRANÇAS','Financeiro','Mensalidades sincronizadas com os clientes e cobranças manuais; sem integração bancária.',button('Nova cobrança','add-invoice'))+`<div class="stats">${stat('A receber',brl(pending.reduce((s,x)=>s+Number(x.amount),0)),pending.length+' cobranças abertas')}${stat('Recebido',brl(paid.reduce((s,x)=>s+Number(x.amount),0)),paid.length+' pagamentos registrados')}${stat('Atrasado',brl(late.reduce((s,x)=>s+Number(x.amount),0)),late.length+' cobranças vencidas')}${stat('Empresas',app.companies.length,'Clientes cadastrados')}</div><div class="card">${table(['CLIENTE','TIPO','VENCIMENTO','VALOR','STATUS','AÇÕES'],app.invoices.map(x=>`<tr><td><b>${escapeHtml(companyName(x.company_id))}</b></td><td>${x.origin==='monthly'?'Mensalidade':'Manual'}</td><td>${sensitiveValue(dateBR(x.due_date))}</td><td>${sensitiveValue(brl(x.amount))}</td><td>${badge(dueStatus(x))}</td><td><div class="actions">${action('toggle-paid',x.id,x.status==='paid'?'Reabrir':'Marcar pago')}${x.origin==='monthly'?action('edit-client',x.company_id,'Editar mensalidade'):action('edit-invoice',x.id,'Editar')+action('remove-invoice',x.id,'Excluir','danger')}</div></td></tr>`).join(''))}</div>`}
@@ -520,7 +523,7 @@ function framingView(){
         <img id="framingSource" class="fs-frame-source" src="${escapeHtml(d.sourceUrl)}" alt="Foto para ajustar" draggable="false">
         <img class="fs-frame-overlay" src="${escapeHtml(d.overlayUrl)}" alt="Moldura PNG aplicada" draggable="false">
       </div>
-      <p class="fs-frame-hint">Arraste para posicionar · Dois dedos para dar zoom</p>
+      <p class="fs-frame-hint">Arraste para posicionar · Dois dedos para dar zoom${d.smartTemplate?' · Dois toques no texto para editar':''}</p>
     </div>
   </section>`;
 }
@@ -608,6 +611,8 @@ async function finishPhotoFraming(){
     clampFramingDraft(d);
     drawFramedSource(ctx,source,canvas.width,canvas.height,d);
     ctx.drawImage(overlay,0,0,canvas.width,canvas.height);
+    app.smartStage?.flush();
+    if(d.smartTemplate){await loadSmartFonts(d.smartTemplate);drawSmartLayers(ctx,d.smartTemplate);}
     const blob=await new Promise((resolve,reject)=>
       canvas.toBlob(b=>b?resolve(b):reject(Error('Não foi possível gerar a imagem.')),'image/png'));
     const name='filtros-studio-'+Date.now()+'.png';
@@ -1333,7 +1338,6 @@ function previewView(){
     <div class="fs-result-picture" style="--photo-ratio:${app.captureData.width||1080} / ${app.captureData.height||1920}">
       <img src="${escapeHtml(app.captureData.url)}" alt="Foto pronta com filtro aplicado"></div>
     <div class="fs-result-buttons">
-      <button type="button" class="fs-result-premium" data-act="photo-edit"><span class="fs-premium-crown" aria-hidden="true">👑</span><strong>ADICIONAR TEXTO</strong></button>
       <button type="button" class="fs-result-save" data-act="photo-save"><span aria-hidden="true">↓</span> Salvar foto</button>
       <button type="button" class="fs-result-retry" data-act="photo-retake">↻ Nova foto</button>
     </div>
@@ -3201,8 +3205,143 @@ function ensurePhotoEditorStyles(){
   document.head.appendChild(el);
 }
 
+/* Cadastro inteligente reutiliza empresas, categorias e o armazenamento privado existentes. */
+function smartTemplateOf(filter,height){return normalizeSmartTemplate(filter?.smart_template,height);}
+function smartDraftTemplate(filter,height){const base=smartTemplateOf(filter,height);return base||{version:1,height:height||1920,layers:[],fonts:[]};}
+function smartAdminCategories(companyId,selected){return app.categories.filter(c=>c.company_id===companyId).map(c=>option(c.id,c.name,c.id===selected)).join('');}
+function disposeSmartStage(){if(app.smartStage){app.smartStage.destroy();app.smartStage=null;}}
+function clearSmartAdmin(){disposeSmartStage();const d=app.smartAdmin;if(d?.ownUrl&&d.url)URL.revokeObjectURL(d.url);app.smartAdmin=null;}
+async function openSmartAdmin(filterId=null,seed=null){
+  if(app.profile?.role!=='admin')return;
+  const record=app.filters.find(f=>f.id===filterId)||null;
+  clearSmartAdmin();clearFilterDraftUrl();clearFilterBatch();app.modal=null;
+  const companyId=record?.company_id||seed?.companyId||app.filterLibraryCompanyId||app.companies[0]?.id||'';
+  const categoryId=record?.category_id||seed?.categoryId||app.categories.find(c=>c.company_id===companyId)?.id||'';
+  const d={record,name:record?.name||seed?.name||'',companyId,categoryId,file:seed?.file||null,url:null,ownUrl:false,height:record?.smart_template?.height||1920,type:record?.smart_template||seed?.file?'editable':'standard',model:smartDraftTemplate(record),selected:null,saving:false};
+  app.smartAdmin=d;app.page='smart-admin';render();window.scrollTo(0,0);
+  try{
+    if(d.file){const format=await validatePNG(d.file);d.height=format.height;d.url=URL.createObjectURL(d.file);d.ownUrl=true;}
+    else if(record){d.url=await mediaUrl(record);const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=d.url});d.height=filterFormatOrLegacy(im.naturalWidth,im.naturalHeight).height;}
+    if(app.smartAdmin!==d){if(d.ownUrl&&d.url)URL.revokeObjectURL(d.url);return;}
+    d.model=smartDraftTemplate(record,d.height);
+    if(app.page==='smart-admin')render();
+  }catch(error){toast(errorMessage(error))}
+}
+function adminSmartView(){
+  const d=app.smartAdmin;if(!d)return '<div class="card">Carregando editor...</div>';
+  const h=d.height,fmt=h===1350?'feed':'story';
+  return header('BIBLIOTECA',d.record?'Editar filtro':'Cadastrar filtro','Crie um PNG tradicional ou configure textos que o cliente poderá editar.', '<button type="button" class="btn" data-act="smart-admin-back">Voltar aos filtros</button>')+
+  `<div class="fs-smart-admin-grid">
+    <section class="card"><h2>Configuração</h2><div class="form">
+      <div class="field"><label for="smartName">Nome do filtro</label><input id="smartName" maxlength="120" value="${escapeHtml(d.name)}"></div>
+      <div class="field"><label for="smartCompany">Empresa</label><select id="smartCompany" ${d.record?'disabled':''}>${companyOptions(d.companyId)}</select></div>
+      <div class="field"><label for="smartCategory">Categoria</label><select id="smartCategory">${smartAdminCategories(d.companyId,d.categoryId)}</select></div>
+      <div class="field"><label for="smartPNG">Arte base PNG</label><input id="smartPNG" type="file" accept="image/png,.png"><small>1080 × 1920 ou 1080 × 1350, transparente, até 12 MB.</small></div>
+      <div class="field"><label>Formato identificado</label><strong id="smartFormat">${h===1350?'Feed · 1080 × 1350':'Stories · 1080 × 1920'}</strong></div>
+      <div class="field"><label>Tipo de filtro</label><div class="fs-smart-type-options"><label><input type="radio" name="smartType" value="standard" ${d.type==='standard'?'checked':''}> PNG tradicional</label><label><input type="radio" name="smartType" value="editable" ${d.type==='editable'?'checked':''}> Com textos editáveis</label></div></div>
+      <div class="fs-smart-form-actions"><button type="button" class="btn" id="smartDraft">Salvar rascunho</button><button type="button" class="btn btn-primary" id="smartPublish">Publicar filtro</button>${d.record?'<button type="button" class="btn" id="smartDuplicate">Duplicar filtro</button>':''}</div>
+      <p class="muted">Rascunhos não aparecem aos clientes. Os filtros existentes continuam disponíveis.</p>${d.record?'<button class="small-action danger" type="button" data-act="remove-filter" data-id="'+escapeHtml(d.record.id)+'">Excluir filtro</button>':''}
+    </div></section>
+    <section class="card"><h2>Área de criação</h2><div class="fs-smart-stage-wrap"><div class="fs-smart-stage" id="smartAdminStage" data-format="${fmt}">${d.url?'<img class="fs-smart-stage-img" src="'+escapeHtml(d.url)+'" alt="Arte PNG">':''}</div></div>
+      <p class="muted">Clique no texto para selecionar. Arraste o texto ou o controle de tamanho. Dois cliques para digitar.</p>
+    </section>
+    <section class="card fs-smart-inspector"><h2>Camadas de texto</h2>
+      <button type="button" class="btn btn-primary btn-full" id="smartAddLayer" ${d.type==='standard'?'disabled':''}>＋ Adicionar texto</button>
+      <div class="fs-smart-layers" id="smartLayerList"></div>
+      <div id="smartLayerEmpty" class="muted">Selecione ou adicione um texto.</div>
+      <div class="form fs-smart-panel" id="smartLayerControls" hidden>
+        <div class="field"><label for="smartText">Conteúdo</label><textarea id="smartText" maxlength="400" rows="3"></textarea></div>
+        <div class="field"><label for="smartFont">Fonte</label><select id="smartFont"></select><input id="smartFontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden><button type="button" class="btn" id="smartFontImport">Importar fonte</button></div>
+        <div class="fs-smart-pair"><div class="field"><label for="smartSize">Tamanho</label><input type="number" min="12" max="500" id="smartSize"></div><div class="field"><label for="smartColor">Cor</label><input type="color" id="smartColor"></div></div>
+        <div class="fs-smart-pair"><div class="field"><label for="smartWeight">Peso</label><select id="smartWeight"><option value="400">Normal</option><option value="600">Seminegrito</option><option value="700">Negrito</option><option value="900">Forte</option></select></div><div class="field"><label for="smartAlign">Alinhamento</label><select id="smartAlign"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div></div>
+        <div class="fs-smart-pair"><div class="field"><label for="smartX">X (px)</label><input type="number" id="smartX" min="-1080" max="1080"></div><div class="field"><label for="smartY">Y (px)</label><input type="number" id="smartY" min="0" max="1920"></div></div>
+        <div class="fs-smart-pair"><div class="field"><label for="smartWidth">Largura</label><input type="number" id="smartWidth" min="40" max="1080"></div><div class="field"><label for="smartLineHeight">Entrelinhas</label><input type="number" id="smartLineHeight" min=".85" max="2" step=".05"></div></div>
+        <div class="fs-smart-pair"><div class="field"><label for="smartStroke">Contorno</label><input type="number" id="smartStroke" min="0" max="18"></div><div class="field"><label for="smartStrokeColor">Cor do contorno</label><input type="color" id="smartStrokeColor"></div></div>
+        <div class="fs-smart-permissions"><label><input type="checkbox" id="smartShadow"> Aplicar sombra</label><strong>Permissões do cliente</strong><label><input type="checkbox" id="smartCanEdit"> Editar conteúdo</label><label><input type="checkbox" id="smartCanMove"> Mover texto</label><label><input type="checkbox" id="smartCanResize"> Redimensionar</label></div>
+        <button class="btn" type="button" id="smartRemoveLayer">Excluir camada</button>
+      </div>
+    </section>
+  </div>`;
+}
+function mountSmartAdmin(){
+  const d=app.smartAdmin,stage=$('smartAdminStage');if(!d||!stage)return;
+  const controls={text:'smartText',font:'smartFont',size:'smartSize',color:'smartColor',weight:'smartWeight',align:'smartAlign',x:'smartX',y:'smartY',width:'smartWidth',lineHeight:'smartLineHeight',stroke:'smartStroke',strokeColor:'smartStrokeColor',shadow:'smartShadow',canEdit:'smartCanEdit',canMove:'smartCanMove',canResize:'smartCanResize'};
+  const current=()=>d.model.layers.find(l=>l.id===d.selected);
+  function refreshFonts(){const select=$('smartFont');select.replaceChildren();for(const f of [...SMART_FONTS.map(name=>({id:name,label:name})),...d.model.fonts]){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o)}}
+  function refreshList(){
+    const list=$('smartLayerList');list.replaceChildren();if(d.type!=='editable')return;
+    for(const l of d.model.layers){let b=document.createElement('button');b.type='button';b.className='fs-smart-layer-row'+(d.selected===l.id?' active':'');const span=document.createElement('span');span.textContent=l.text||'Texto vazio';b.append(span);b.onclick=()=>app.smartStage?.select(l.id);list.append(b)}
+  }
+  function refreshControls(l=current()){
+    if(!l||d.type!=='editable'){d.selected=null;$('smartLayerControls').hidden=true;$('smartLayerEmpty').hidden=false;return;}
+    $('smartLayerControls').hidden=false;$('smartLayerEmpty').hidden=true;
+    for(const [key,id] of Object.entries(controls)){let el=$(id);if(el.type==='checkbox')el.checked=!!l[key];else if(document.activeElement!==el)el.value=l[key];}
+  }
+  function mount(){
+    disposeSmartStage();if(d.type==='editable')app.smartStage=createSmartLayerEditor(stage,d.model,{admin:true,onChange:()=>refreshList(),onSelect:l=>{d.selected=l?.id||null;refreshControls(l);refreshList()}});
+    $('smartAddLayer').disabled=d.type==='standard';refreshFonts();refreshList();refreshControls();if(d.selected)app.smartStage?.select(d.selected);
+  }
+  $('smartName').oninput=e=>d.name=e.target.value;$('smartCompany').onchange=e=>{d.companyId=e.target.value;$('smartCategory').innerHTML=smartAdminCategories(d.companyId,'');d.categoryId=$('smartCategory').value};
+  $('smartCategory').onchange=e=>d.categoryId=e.target.value;
+  for(const r of document.querySelectorAll('input[name="smartType"]'))r.onchange=e=>{if(e.target.checked){d.type=e.target.value;mount()}};
+  $('smartPNG').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const fmt=await validatePNG(file);if(app.smartAdmin!==d)return;if(d.ownUrl&&d.url)URL.revokeObjectURL(d.url);d.url=URL.createObjectURL(file);d.ownUrl=true;d.file=file;d.height=fmt.height;d.model=normalizeSmartTemplate(d.model,d.height)||smartDraftTemplate(null,d.height);if(!d.name.trim())d.name=file.name.replace(/\.png$/i,'');render()}catch(error){toast(errorMessage(error));e.target.value='';}};
+  $('smartAddLayer').onclick=()=>{if(d.model.layers.length>=30)return toast('Limite de 30 textos por filtro.');const l=smartLayer('Novo texto',{y:Math.round(d.height*.48)});d.model.layers.push(l);app.smartStage?.select(l.id);app.smartStage?.refresh();};
+  $('smartRemoveLayer').onclick=()=>{const i=d.model.layers.findIndex(l=>l.id===d.selected);if(i>=0){d.model.layers.splice(i,1);app.smartStage?.select(null);app.smartStage?.refresh()}};
+  for(const [key,id] of Object.entries(controls)){
+    const el=$(id);const number=el.type==='number';el.addEventListener(number?'change':'input',()=>{const l=current();if(!l)return;const val=el.type==='checkbox'?el.checked:number?Number(el.value):el.value;l[key]=val;const sanitized=normalizeSmartTemplate(d.model,d.height);if(sanitized)Object.assign(l,sanitized.layers.find(x=>x.id===l.id));app.smartStage?.refresh();refreshList();});
+  }
+  $('smartFontImport').onclick=()=>$('smartFontFile').click();
+  $('smartFontFile').onchange=async e=>{try{if(d.model.fonts.length>=3)throw Error('Até 3 fontes personalizadas por filtro.');const f=await readSmartFont(e.target.files[0]);if(app.smartAdmin!==d)return;d.model.fonts.push(f);if(current())current().font=f.id;refreshFonts();refreshControls();app.smartStage?.refresh();toast('Fonte importada. Use apenas arquivos com licença de uso apropriada.')}catch(error){toast(errorMessage(error))}finally{e.target.value=''}};
+  $('smartDraft').onclick=()=>saveSmartAdmin(false);$('smartPublish').onclick=()=>saveSmartAdmin(true);
+  if($('smartDuplicate'))$('smartDuplicate').onclick=async()=>{if(d.saving)return;try{let f=d.file;if(!f){const {data,error}=await api.storage.from('company-filters').download(d.record.storage_path);if(error)throw error;f=new File([data],d.name+'.png',{type:'image/png'});}await validatePNG(f);d.file=f;d.record=null;d.name+=' (cópia)';render();toast('Cópia criada. Escolha a empresa e salve.')}catch(error){toast(errorMessage(error))}};
+  mount();
+}
+async function saveSmartAdmin(publish){
+  const d=app.smartAdmin;if(!d||d.saving||app.profile?.role!=='admin')return;
+  app.smartStage?.flush();
+  if(!d.name.trim()||d.name.trim().length>120)return toast('Informe o nome do filtro.');
+  if(!app.companies.some(c=>c.id===d.companyId)||!app.categories.some(c=>c.id===d.categoryId&&c.company_id===d.companyId))return toast('Selecione uma empresa e categoria válidas.');
+  if(!d.file&&!d.record)return toast('Importe a arte base PNG.');
+  if(!publish&&d.record?.active&&!confirm('Salvar como rascunho vai ocultar este filtro do cliente. Continuar?'))return;
+  if(d.type==='editable'&&!d.model.layers.length)return toast('Adicione pelo menos um texto, ou selecione PNG tradicional.');
+  let template=d.type==='editable'?normalizeSmartTemplate(d.model,d.height):null;
+  d.saving=true;for(const el of [$('smartPublish'),$('smartDraft')])if(el)el.disabled=true;
+  if(template){template.fonts=template.fonts.filter(f=>template.layers.some(l=>l.font===f.id));try{await loadSmartFonts(template)}catch(error){d.saving=false;for(const el of [$('smartPublish'),$('smartDraft')])if(el)el.disabled=false;return toast('Não foi possível carregar as fontes. Confira e tente novamente.');}}
+  let newPath=null;
+  try{
+    if(d.file){await validatePNG(d.file);const path=d.companyId+'/'+id()+'.png';const {error}=await api.storage.from('company-filters').upload(path,d.file,{contentType:'image/png',upsert:false});if(error)throw error;newPath=path;}
+    const payload={name:d.name.trim(),category_id:d.categoryId,active:publish,smart_template:template};if(newPath)payload.storage_path=newPath;
+    if(d.record){const {data,error}=await api.from('filters').update(payload).eq('id',d.record.id).eq('company_id',d.record.company_id).eq('storage_path',d.record.storage_path).select('id').single();if(error||!data)throw error||Error('O filtro foi alterado por outra sessão.');}
+    else{payload.company_id=d.companyId;payload.sort_order=app.filters.filter(f=>f.category_id===d.categoryId).reduce((m,f)=>Math.max(m,Number(f.sort_order)||0),-1)+1;const {error}=await api.from('filters').insert(payload);if(error)throw error;}
+  }catch(error){if(newPath)await api.storage.from('company-filters').remove([newPath]);d.saving=false;for(const el of [$('smartPublish'),$('smartDraft')])if(el)el.disabled=false;toast(errorMessage(error));return}
+  if(d.record){if(newPath){await api.storage.from('company-filters').remove([d.record.storage_path]);if(app.images.has(d.record.id)){URL.revokeObjectURL(app.images.get(d.record.id));app.images.delete(d.record.id);}}clearSmartThumb(d.record.id);}
+  clearSmartAdmin();app.page='filters';await loadData();toast(publish?'Filtro publicado para a empresa!':'Rascunho salvo. Não aparece para o cliente.');
+}
+// Each camera session owns copies; gestures never update the original record.
+function resetSmartSession(){disposeSmartStage();app.smartSessions=new Map();}
+function currentSmartSession(filter,height){
+  const original=smartTemplateOf(filter,height);if(!original)return null;
+  app.smartSessions||=new Map();if(!app.smartSessions.has(filter.id))app.smartSessions.set(filter.id,original);
+  return app.smartSessions.get(filter.id);
+}
+function mountCameraSmart(filter,height){
+  disposeSmartStage();const stage=document.querySelector('.client-viewfinder');
+  const model=currentSmartSession(filter,height);if(stage&&model)app.smartStage=createSmartLayerEditor(stage,model,{original:smartTemplateOf(filter,height)});
+}
+function mountFramingSmart(){
+  const d=app.framingDraft,stage=$('framingStage');if(d?.smartTemplate&&stage)app.smartStage=createSmartLayerEditor(stage,d.smartTemplate,{original:d.originalSmart});
+}
+const smartThumbs=new Map();
+function clearSmartThumb(fid){const p=smartThumbs.get(fid);if(p){p.then(url=>URL.revokeObjectURL(url)).catch(()=>{});smartThumbs.delete(fid);}}
+async function filterPreviewUrl(filter){
+  const model=smartTemplateOf(filter);if(!model)return mediaUrl(filter);
+  if(!smartThumbs.has(filter.id)){smartThumbs.set(filter.id,(async()=>URL.createObjectURL(await smartComposite(await mediaUrl(filter),model)))().catch(e=>{smartThumbs.delete(filter.id);throw e}));}
+  return smartThumbs.get(filter.id);
+}
+
 function render(){
   ensurePhotoEditorStyles();
+  disposeSmartStage();
   document.body.classList.remove('mobile-menu-lock','client-camera-menu-lock');
   if(passwordRecoveryActive){$('root').innerHTML=recoveryMarkup();return;}
   if(!app.user){$('root').innerHTML=authMarkup();return;}
@@ -3214,6 +3353,7 @@ function render(){
   if(app.page==='framing'&&app.framingDraft){
     $('root').innerHTML=framingView();
     syncFramingPreview();
+    mountFramingSmart();
     return;
   }
   if(app.page==='editor'&&app.captureData&&app.photoEditor){
@@ -3224,11 +3364,12 @@ function render(){
   const admin=app.profile.role==='admin';
   const testing=admin&&app.adminTest.active&&['camera','preview'].includes(app.page);
   const content=admin&&!testing
-    ? ({dashboard,clients,filters,'test-filters':testFilters,finance,settings}[app.page]||dashboard)()
+    ? ({dashboard,clients,filters,'smart-admin':adminSmartView,'test-filters':testFilters,finance,settings}[app.page]||dashboard)()
     : (app.page==='preview'&&app.captureData?previewView():
        app.page==='camera'&&app.selectedCategory?cameraView():clientCategories());
   $('root').innerHTML=layout(content);
   hydrateImages();hydrateBrandLogos();
+  if(admin&&app.page==='smart-admin')mountSmartAdmin();
   if((!admin||testing)&&app.page==='camera'&&app.selectedCategory){
     if(!app.galleryPhoto)startCamera();
     if(app.selectedFilter)selectFilter(app.selectedFilter);
@@ -3422,6 +3563,7 @@ function filterModal(){
       <small class="muted">Formatos: Stories 1080 × 1920 (9:16) ou Feed 1080 × 1350 (4:5). Vários PNGs transparentes, até 12 MB cada. O sistema identifica automaticamente cada formato.</small>
     </div>
     <div id="filterBatchPreview" class="filter-batch-preview" aria-live="polite"><p class="muted">Escolha os arquivos para organizar a ordem antes de salvar.</p></div>
+    <button type="button" class="btn" data-act="smart-from-upload">Adicionar textos editáveis a um PNG</button>
     ${endForm}
   </form>`;
   openModal('Cadastrar filtro PNG',content,'filterForm');
@@ -3496,6 +3638,7 @@ function editFilterModal(filterId){
           <button class="btn btn-primary filter-editor-save" type="submit">Salvar alterações</button>
           <button class="btn" type="button" data-act="close-modal">Cancelar</button>
         </div>
+        <button class="btn" type="button" data-act="smart-admin-edit" data-id="${escapeHtml(filter.id)}">Adicionar ou editar textos</button>
         <button class="small-action danger filter-editor-delete" type="button" data-act="remove-filter" data-id="${escapeHtml(filter.id)}">Excluir este filtro definitivamente</button>
       </div>
     </div>
@@ -3855,7 +3998,7 @@ async function handleForm(event){event.preventDefault();const form=event.target;
   }
 }if(form.id==='categoryForm'){const p={company_id:values.company_id,name:values.name.trim()};const q=app.modal.recordId?api.from('categories').update(p).eq('id',app.modal.recordId):api.from('categories').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='invoiceForm'){const p={company_id:values.company_id,amount:Number(values.amount),due_date:values.due_date,status:values.status,paid_at:values.status==='paid'?new Date().toISOString():null,notes:values.notes||null};const q=app.modal.recordId?api.from('invoices').update(p).eq('id',app.modal.recordId):api.from('invoices').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='filterForm')await filterUpload(form);if(form.id==='editFilterForm')await saveFilterChanges(form);if(form.id==='passwordForm')await manager({action:'reset_password',company_id:app.modal.recordId,password:values.password});if(form.id==='settingsForm'){const support=String(values.supportWhatsapp||'').trim();const digits=support.replace(/\D/g,'');if(support&&!(digits.length===10||digits.length===11||digits.length===12&&digits.startsWith('55')||digits.length===13&&digits.startsWith('55')))throw new Error('Informe um WhatsApp com DDD válido, como (44) 99999-9999.');const branding={...app.settings.branding,appName:values.appName,supportWhatsapp:support};const {error}=await api.from('app_settings').upsert({key:'branding',value:branding});if(error)throw error;}clearFilterDraftUrl();clearFilterBatch();app.modal=null;await loadData();toast('Alterações salvas com sucesso.');}catch(error){toast(errorMessage(error))}finally{if(button?.isConnected)button.disabled=false;}}
 async function mediaUrl(filter){if(app.images.has(filter.id))return app.images.get(filter.id);const {data,error}=await api.storage.from('company-filters').download(filter.storage_path);if(error)throw error;const uri=URL.createObjectURL(data);app.images.set(filter.id,uri);return uri;}
-async function hydrateImages(){const imgs=document.querySelectorAll('[data-img]');for(const element of imgs){const filter=app.filters.find(f=>f.id===element.dataset.img);if(!filter)continue;mediaUrl(filter).then(url=>{if(element.isConnected&&element.dataset.img===filter.id)element.src=url}).catch(()=>{if(element.isConnected)element.alt='PNG indisponível';});}}
+async function hydrateImages(){const imgs=document.querySelectorAll('[data-img]');for(const element of imgs){const filter=app.filters.find(f=>f.id===element.dataset.img);if(!filter)continue;filterPreviewUrl(filter).then(url=>{if(element.isConnected&&element.dataset.img===filter.id)element.src=url}).catch(()=>{if(element.isConnected)element.alt='PNG indisponível';});}}
 async function startCamera(facing='environment'){
   const video=$('cameraVideo');
   if(!video||app.galleryPhoto)return;
@@ -3875,6 +4018,7 @@ async function startCamera(facing='environment'){
   }
 }
 function selectFilter(fid){
+  disposeSmartStage();
   app.selectedFilter=fid;
   document.querySelectorAll('.client-filter-choice').forEach(b=>{
     const selected=b.dataset.id===fid;
@@ -3889,8 +4033,10 @@ function selectFilter(fid){
   img.removeAttribute('src');
   img.onload=()=>{
     if(!img.isConnected||app.selectedFilter!==fid)return;
-    applyCameraFilterFormat(filterFormatOrLegacy(img.naturalWidth,img.naturalHeight));
+    const format=filterFormatOrLegacy(img.naturalWidth,img.naturalHeight);
+    applyCameraFilterFormat(format);
     img.classList.remove('hidden');
+    mountCameraSmart(filter,format.height);
   };
   img.onerror=()=>{if(app.selectedFilter===fid)toast('Não foi possível mostrar este PNG.');};
   mediaUrl(filter).then(url=>{
@@ -4041,6 +4187,7 @@ async function capture(){
     return toast('Ative a câmera ou escolha uma foto da galeria.');
   const filter=app.filters.find(f=>f.id===app.selectedFilter);
   if(!filter)return;
+  app.smartStage?.flush();
   app.processing=true;
   const shutter=document.querySelector('[data-act="capture"]');
   const finishButton=document.querySelector('[data-act="finish-gallery"]');
@@ -4081,6 +4228,7 @@ async function capture(){
     clearCapturedPhoto();
     app.framingDraft={sourceUrl,ownsSourceUrl,overlayUrl:src,
       sourceWidth,sourceHeight,format,zoom:1,dx:0,dy:0,
+      smartTemplate:cloneSmartTemplate(currentSmartSession(filter,format.height),format.height),originalSmart:smartTemplateOf(filter,format.height),
       pointers:new Map(),gesture:null,saving:false};
     stopCamera();
     app.page='framing';
@@ -4133,6 +4281,7 @@ function saveCapturedPhoto(){
 }
 
 async function logoutCurrentBrowser(){
+  resetSmartSession();clearSmartAdmin();for(const fid of [...smartThumbs.keys()])clearSmartThumb(fid);
   if(logoutPending)return;
   logoutPending=true;
   // Primeiro encerra o acesso visual e remove o token persistido, sem
@@ -4181,7 +4330,8 @@ async function downloadFilterPNG(fid){
   try{
     const {data,error}=await api.storage.from('company-filters').download(filter.storage_path);
     if(error)throw error;
-    const png=new Blob([data],{type:'image/png'});
+    const template=smartTemplateOf(filter);
+    const png=template?await smartComposite(await mediaUrl(filter),template):new Blob([data],{type:'image/png'});
     const url=URL.createObjectURL(png);
     const link=document.createElement('a');
     link.href=url;link.download='filtro-'+(app.filters.filter(f=>f.category_id===app.selectedCategory&&f.active).findIndex(f=>f.id===fid)+1)+'.png';
@@ -4248,7 +4398,7 @@ if(act==='open-client-menu'){setClientCameraMenu(true);return;}if(act==='close-c
   await moveCategoryByButton(uid,act==='category-move-up'?-1:1);return;
 }if(act==='close-modal'){closeModal();return;}if(act==='add-client'||act==='edit-client'){companyModal(act==='edit-client'?uid:null);return;}if(act==='add-category'||act==='edit-category'){categoryModal(act==='edit-category'?uid:null);return;}if(act==='add-invoice'||act==='edit-invoice'){invoiceModal(act==='edit-invoice'?uid:null);return;}if(act==='filter-batch-up'||act==='filter-batch-down'||act==='filter-batch-remove'){
   moveFilterBatch(Number(uid),act==='filter-batch-remove'?null:act==='filter-batch-up'?-1:1);return;
-}if(act==='add-filter'){filterModal();return;}if(act==='view-filter'){editFilterModal(uid);return;}if(act==='toggle-filter-preview-bg'){
+}if(act==='add-filter'){filterModal();return;}if(act==='smart-admin-new'){await openSmartAdmin();return;}if(act==='smart-admin-edit'){await openSmartAdmin(uid);return;}if(act==='smart-admin-back'){clearSmartAdmin();navigate('filters');return;}if(act==='smart-from-upload'){const form=$('filterForm');const file=filterBatch.length===1?filterBatch[0].file:null;await openSmartAdmin(null,{companyId:form?.elements.company_id.value,categoryId:form?.elements.category_id.value==='__new__'?'':form?.elements.category_id.value,file,name:file?.name.replace(/\.png$/i,'')});return;}if(act==='view-filter'){const selected=app.filters.find(f=>f.id===uid);if(selected&&(selected.smart_template||!selected.active))await openSmartAdmin(uid);else editFilterModal(uid);return;}if(act==='toggle-filter-preview-bg'){
   const preview=$('filterEditorPreview');if(!preview)return;
   const dark=preview.classList.toggle('is-dark');
   target.setAttribute('aria-pressed',String(dark));
@@ -4270,6 +4420,8 @@ if(act==='open-client-menu'){setClientCameraMenu(true);return;}if(act==='close-c
   if(error)throw error;
   if(app.images.has(uid)){URL.revokeObjectURL(app.images.get(uid));app.images.delete(uid);}
   if(app.modal?.formId==='editFilterForm')closeModal();
+  if(app.page==='smart-admin'){clearSmartAdmin();app.page='filters';}
+  clearSmartThumb(uid);
   const removed=await api.storage.from('company-filters').remove([filter.storage_path]);
   if(removed.error)toast('Filtro excluído, mas o PNG antigo precisa de limpeza no Storage.');
   await loadData();

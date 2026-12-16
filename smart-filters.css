@@ -1,0 +1,26 @@
+/* Additional controls use the existing Filtros Studio visual language; no changes to home/camera layout. */
+.fs-smart-layer-root{position:absolute;inset:0;z-index:5;pointer-events:none;user-select:none;touch-action:none;overflow:visible}
+.fs-smart-text-canvas,.fs-smart-hits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fs-smart-hit{position:absolute!important;background:transparent!important;border:0!important;box-shadow:none!important;min-height:0!important;min-width:0!important;padding:0!important;border-radius:0!important;pointer-events:auto!important;touch-action:none!important;cursor:move;-webkit-tap-highlight-color:transparent}
+.fs-smart-selected{position:absolute;border:1.5px solid #77c0ff;box-shadow:0 0 0 1px #00189370;pointer-events:none;z-index:3}
+.fs-smart-resize{position:absolute!important;right:-12px;bottom:-12px;width:26px!important;height:26px!important;min-height:26px!important;max-height:26px!important;min-width:26px!important;border:2px solid #001893!important;border-radius:50%!important;background:#fff!important;padding:0!important;pointer-events:auto;touch-action:none!important;cursor:nwse-resize}
+.fs-smart-restore{position:absolute!important;top:100%;left:0;margin-top:6px;background:white!important;color:#001893!important;border:1px solid #acc6f0!important;border-radius:8px!important;padding:5px 8px!important;font-size:12px!important;font-weight:700;pointer-events:auto;touch-action:manipulation}
+.fs-smart-inline{position:absolute!important;z-index:6;pointer-events:auto!important;resize:none;border:2px solid #77c0ff!important;border-radius:4px!important;padding:0!important;background:#14244bcc!important;overflow:auto;touch-action:auto;outline:1px solid #fff;user-select:text;-webkit-user-select:text}
+.fs-smart-layer-root [hidden]{display:none!important}
+.fs-smart-admin-grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(260px,1.35fr) minmax(220px,.95fr);gap:18px;align-items:start}
+.fs-smart-admin-grid .card{min-width:0;padding:18px}.fs-smart-admin-grid h2{font-size:17px;margin:0 0 16px}.fs-smart-admin-grid .form{display:grid;gap:12px}.fs-smart-admin-grid .field{min-width:0}
+.fs-smart-stage-wrap{padding:18px;background:#eaf0ff;border-radius:15px;display:flex;justify-content:center;align-items:center}
+.fs-smart-stage{position:relative;width:min(100%,350px);aspect-ratio:1080/1920;background:conic-gradient(#d6dbe4 25%,#f5f7fa 0 50%,#d6dbe4 0 75%,#f5f7fa 0);background-size:20px 20px;box-shadow:0 5px 24px #00189320;overflow:hidden;touch-action:none}
+.fs-smart-stage[data-format=feed]{width:min(100%,420px);aspect-ratio:1080/1350}
+.fs-smart-stage-img{width:100%;height:100%;position:absolute;inset:0;object-fit:fill;pointer-events:none}
+.fs-smart-form-actions{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0}
+.fs-smart-layers{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.fs-smart-layer-row{display:flex;align-items:center;gap:8px;background:#f1f4ff;border:1px solid #d5e0ff;border-radius:8px;padding:9px;text-align:left;width:100%;color:#001893;font-weight:650;overflow:hidden}
+.fs-smart-layer-row.active{outline:2px solid #001893}.fs-smart-layer-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fs-smart-pair{display:grid;gap:9px;grid-template-columns:1fr 1fr}
+.fs-smart-permissions label{display:flex;align-items:center;gap:8px;margin:8px 0}.fs-smart-permissions input{width:auto}
+.fs-smart-panel input,.fs-smart-panel textarea,.fs-smart-panel select{width:100%;min-width:0}.fs-smart-panel input[type=color]{height:40px;padding:4px}
+.fs-smart-type-options{display:flex;gap:8px;flex-wrap:wrap}.fs-smart-type-options label{display:flex;align-items:center;gap:5px}
+.fs-smart-admin-grid small{color:#66758c}.fs-smart-admin-grid button{cursor:pointer}.fs-smart-admin-grid [hidden]{display:none!important}
+@media(max-width:1000px){.fs-smart-admin-grid{grid-template-columns:1fr 1.3fr}.fs-smart-inspector{grid-column:1/-1}}
+@media(max-width:680px){.fs-smart-admin-grid{display:flex;flex-direction:column}.fs-smart-admin-grid>.card{width:100%}.fs-smart-stage-wrap{padding:13px}.fs-smart-stage{width:min(100%,310px)}.fs-smart-stage[data-format=feed]{width:min(100%,360px)}.fs-smart-panel input,.fs-smart-panel textarea,.fs-smart-panel select{font-size:16px}}
