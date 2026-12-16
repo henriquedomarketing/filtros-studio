@@ -55,3 +55,11 @@ test('texto móvel pode ser arrastado e redimensionado sem alterar moldura ou fo
  root.fire('pointerdown',{target:handle,clientX:100,clientY:100});root.fire('pointermove',{target:handle,clientX:155,clientY:120});root.fire('pointerup',{target:handle});assert.ok(model.layers[0].size>80);editor.destroy()
  }finally{globalThis.document=old}
 });
+test('cadastro simplificado oculta campos técnicos e mantém controles essenciais e propriedades salvas',()=>{
+  const admin=src.slice(src.indexOf('function adminSmartView()'),src.indexOf('async function saveSmartAdmin('));
+  for(const id of ['smartWeight','smartAlign','smartX','smartY','smartWidth','smartLineHeight'])assert.ok(!admin.includes(id),id);
+  for(const id of ['smartText','smartFont','smartSize','smartColor','smartCanEdit','smartCanMove','smartCanResize'])assert.ok(admin.includes('id="'+id+'"'),id);
+  const l=smartLayer('Exemplo',{weight:'600',align:'left',x:76.92,y:1075.74,width:973,lineHeight:1.15});
+  const saved=normalizeSmartTemplate(template(1920,[l])).layers[0];
+  for(const key of ['weight','align','x','y','width','lineHeight'])assert.equal(saved[key],l[key]);
+});

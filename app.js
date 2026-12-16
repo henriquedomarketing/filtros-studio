@@ -3253,9 +3253,6 @@ function adminSmartView(){
         <div class="field"><label for="smartText">Conteúdo</label><textarea id="smartText" maxlength="400" rows="3"></textarea></div>
         <div class="field"><label for="smartFont">Fonte</label><select id="smartFont"></select><input id="smartFontFile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden><button type="button" class="btn" id="smartFontImport">Importar fonte</button></div>
         <div class="fs-smart-pair"><div class="field"><label for="smartSize">Tamanho</label><input type="number" min="12" max="500" id="smartSize"></div><div class="field"><label for="smartColor">Cor</label><input type="color" id="smartColor"></div></div>
-        <div class="fs-smart-pair"><div class="field"><label for="smartWeight">Peso</label><select id="smartWeight"><option value="400">Normal</option><option value="600">Seminegrito</option><option value="700">Negrito</option><option value="900">Forte</option></select></div><div class="field"><label for="smartAlign">Alinhamento</label><select id="smartAlign"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div></div>
-        <div class="fs-smart-pair"><div class="field"><label for="smartX">X (px)</label><input type="number" id="smartX" min="-1080" max="1080"></div><div class="field"><label for="smartY">Y (px)</label><input type="number" id="smartY" min="0" max="1920"></div></div>
-        <div class="fs-smart-pair"><div class="field"><label for="smartWidth">Largura</label><input type="number" id="smartWidth" min="40" max="1080"></div><div class="field"><label for="smartLineHeight">Entrelinhas</label><input type="number" id="smartLineHeight" min=".85" max="2" step=".05"></div></div>
         <div class="fs-smart-pair"><div class="field"><label for="smartStroke">Contorno</label><input type="number" id="smartStroke" min="0" max="18"></div><div class="field"><label for="smartStrokeColor">Cor do contorno</label><input type="color" id="smartStrokeColor"></div></div>
         <div class="fs-smart-permissions"><label><input type="checkbox" id="smartShadow"> Aplicar sombra</label><strong>Permissões do cliente</strong><label><input type="checkbox" id="smartCanEdit"> Editar conteúdo</label><label><input type="checkbox" id="smartCanMove"> Mover texto</label><label><input type="checkbox" id="smartCanResize"> Redimensionar</label></div>
         <button class="btn" type="button" id="smartRemoveLayer">Excluir camada</button>
@@ -3265,7 +3262,7 @@ function adminSmartView(){
 }
 function mountSmartAdmin(){
   const d=app.smartAdmin,stage=$('smartAdminStage');if(!d||!stage)return;
-  const controls={text:'smartText',font:'smartFont',size:'smartSize',color:'smartColor',weight:'smartWeight',align:'smartAlign',x:'smartX',y:'smartY',width:'smartWidth',lineHeight:'smartLineHeight',stroke:'smartStroke',strokeColor:'smartStrokeColor',shadow:'smartShadow',canEdit:'smartCanEdit',canMove:'smartCanMove',canResize:'smartCanResize'};
+  const controls={text:'smartText',font:'smartFont',size:'smartSize',color:'smartColor',stroke:'smartStroke',strokeColor:'smartStrokeColor',shadow:'smartShadow',canEdit:'smartCanEdit',canMove:'smartCanMove',canResize:'smartCanResize'};
   const current=()=>d.model.layers.find(l=>l.id===d.selected);
   function refreshFonts(){const select=$('smartFont');select.replaceChildren();for(const f of [...SMART_FONTS.map(name=>({id:name,label:name})),...d.model.fonts]){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o)}}
   function refreshList(){
