@@ -9,10 +9,17 @@ const field=(name,label,value,type='number',limits='')=>'<label class="creative-
 const select=(name,label,values,value)=>'<label class="creative-field">'+label+'<select data-prop="'+name+'">'+opt(values,value)+'</select></label>';
 const btn=(action,text,title='')=>'<button type="button" class="btn" data-creative="'+action+'" title="'+esc(title||text)+'">'+text+'</button>';
 const defaultCompany={name:'Empresa exemplo',phone:'(44) 99999-0000',creative_profile:{primary:'#CF273B',secondary:'#172239',neutral:'#FFFFFF',whatsapp:'(44) 99999-0000',address:'Rua Exemplo, 100',instagram:'@empresa',facebook:'@empresa',tiktok:''}};
+// Keep copied layers in this tab, not in the database. The clipboard marker
+// distinguishes a layer from arbitrary pasted text or an external image.
+let copiedLayer=null,keyboardController=null;
+const clipboardType='application/x-filtros-studio-layer';
+const clipboardPrefix='Filtros Studio · Camada: ';
 export function mountCreativeEditor(root,{initial=null,company=null,logo=null,save,back,notify=()=>{}}={}){
   let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false;
   const isCopy=!!company;
-  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer')+btn('redo','↷','Refazer')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3><div class="creative-elements">'+btn('rect','▭ Retângulo')+btn('ellipse','◯ Círculo')+btn('triangle','△ Triângulo')+btn('pen','✒ Caneta')+btn('text','T Texto')+btn('logo','▧ Logo')+btn('image','＋ Imagem / PNG')+'</div><input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-resize aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar')+btn('delete','×','Excluir')+'</div><div id="creativeLayers"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
+  keyboardController?.abort();
+  const keyboard=new AbortController();keyboardController=keyboard;
+  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3><div class="creative-elements">'+btn('rect','▭ Retângulo')+btn('ellipse','◯ Círculo')+btn('triangle','△ Triângulo')+btn('pen','✒ Caneta')+btn('text','T Texto')+btn('logo','▧ Logo')+btn('image','＋ Imagem / PNG')+'</div><input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-resize aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><div id="creativeLayers"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
   const $=id=>root.querySelector('#'+id),canvas=$('creativeCanvas'),overlay=$('creativePenCanvas'),stage=$('creativeStage'),selection=$('creativeSelection'),props=$('creativeProps'),list=$('creativeLayers');
   const current=()=>doc.layers.find(l=>l.id===selected);
   const snapshot=()=>{history.push(copy(doc));if(history.length>60)history.shift();redo=[];dirty=true;};
@@ -66,9 +73,9 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       Object.assign(l,{src:image.src,name:file.name.slice(0,90),w:Math.max(10,Math.round(image.width*scale)),h:Math.max(10,Math.round(image.height*scale))});
       l.x=(1080-l.w)/2;l.y=(doc.height-l.h)/2;
       const next=copy(doc),i=next.layers.findIndex(v=>v.type==='text');if(i>=0)next.layers.splice(i,0,l);else next.layers.push(l);
-      assertDesign(next);await prepareCreativeImages(next);snapshot();doc=next;preview=false;root.querySelector('[data-creative=preview]').textContent='Prévia da empresa';$('creativeMode').textContent='Fundo transparente';selectLayer(l.id);notify('Imagem adicionada.');
+      assertDesign(next);await prepareCreativeImages(next);if(!root.isConnected||!root.contains(stage))return;snapshot();doc=next;preview=false;root.querySelector('[data-creative=preview]').textContent='Prévia da empresa';$('creativeMode').textContent='Fundo transparente';selectLayer(l.id);notify('Imagem adicionada.');
     }catch(error){notify(error.message||String(error))}
-    finally{importing=false;$('creativeImageUpload').value=''}
+    finally{importing=false;const input=$('creativeImageUpload');if(input)input.value=''}
   }
   $('creativeImageUpload').onchange=e=>uploadImage(e.target.files[0]);
   function data(){return {name:$('creativeName').value.trim(),category:$('creativeCategory').value.trim(),published:$('creativePublished')?.checked??true,design:copy(doc)}}
@@ -89,7 +96,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       if(act==='export'){const c=document.createElement('canvas');await loadSmartFonts({layers:editableLayers(doc),fonts:[]});await prepareCreativeImages(doc);paintCreative(c,preview&&!isCopy?resolveDesign(doc,defaultCompany):doc,{logo,placeholder:false});const url=URL.createObjectURL(await canvasPNG(c));const a=document.createElement('a');a.href=url;a.download=(data().name||'filtro')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return}
       const l=current();if(!l)return;
       if(act==='duplicate'){if(doc.layers.length>=100||designBytes(doc)+designBytes(l)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');snapshot();let n=copy(l);n.id=crypto.randomUUID();n.x+=30;n.y+=30;doc.layers.splice(doc.layers.indexOf(l)+1,0,n);selected=n.id;render();return}
-      if(act==='delete'){snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();return}
+      if(act==='delete'){if(l.locked)throw Error('Desbloqueie a camada para excluí-la.');snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();return}
       if(act==='up'||act==='down'){let i=doc.layers.indexOf(l),j=i+(act==='up'?1:-1),other=doc.layers[j];if(other&&((other.type==='text')===(l.type==='text'))){snapshot();[doc.layers[i],doc.layers[j]]=[other,l];render()}return}
       if(act==='stop-add'){snapshot();l.fill.stops.push({color:'#ffffff',role:'fixed',alpha:1,offset:.5});render();return}
       if(act.startsWith('stop-remove-')){snapshot();l.fill.stops.splice(Number(act.split('-').pop()),1);render()}
@@ -115,7 +122,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   $('creativeZoom').oninput=e=>{stage.style.setProperty('--creative-zoom',Number(e.target.value)/100);$('zoomLabel').textContent=e.target.value+'%'};
   const point=e=>{const r=stage.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*1080,y:(e.clientY-r.top)/r.height*doc.height}};
   stage.onpointerdown=e=>{
-    if(preview||e.button>0)return;const p=point(e);e.preventDefault();
+    if(preview||e.button>0)return;const p=point(e);e.preventDefault();stage.focus({preventScroll:true});
     if(pen){points.push({...p,dx:0,dy:0});drag={pen:true,p};stage.setPointerCapture(e.pointerId);draw();return}
     const resize=e.target.hasAttribute('data-resize'),rotate=e.target.hasAttribute('data-rotate');
     if(!resize&&!rotate){const l=[...doc.layers].reverse().find(l=>!l.hidden&&!l.locked&&hitLayer(l,p));selected=l?.id||null;render()}
@@ -130,6 +137,71 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     else{l.x=Math.round(drag.x+dx);l.y=Math.round(drag.y+dy)}draw()
   };
   stage.onpointerup=stage.onpointercancel=()=>{drag=null;refreshProps()};
-  root.onkeydown=e=>{if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;if(e.key==='Escape'&&pen)endPen(true)};
+  function shortcutAllowed(e){
+    if(!root.isConnected||!root.contains(stage)){keyboard.abort();return false}
+    if(e.defaultPrevented||e.isComposing||saving||importing)return false;
+    const target=e.target;
+    if(!root.contains(target)&&target!==document.body&&target!==document.documentElement)return false;
+    return !target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+  }
+  function pasteLayer(source){
+    if(doc.layers.length>=100||designBytes(doc)+designBytes(source)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');
+    if(source.type==='text'&&doc.layers.filter(l=>l.type==='text'&&!l.hidden).length>=30)throw Error('Até 30 caixas de texto editáveis.');
+    let l=copy(source);
+    if(isCopy)l=resolveDesign({layers:[l]},company).layers[0];
+    const original=doc.layers.find(v=>v.id===l.id);
+    l.id=crypto.randomUUID();l.locked=false;l.hidden=false;
+    l.x=clamp(l.x+30,10-l.w,1060);l.y=clamp(l.y+30,10-l.h,doc.height-20);
+    const i=original?doc.layers.indexOf(original)+1:doc.layers.findIndex(v=>v.type==='text');
+    snapshot();
+    if(l.type==='text')doc.layers.push(l);else if(i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);
+    selectLayer(l.id);stage.focus({preventScroll:true});notify('Camada colada.');
+  }
+  function copySelection(e,cut=false){
+    if(!shortcutAllowed(e)||preview||pen||!e.clipboardData||document.getSelection()?.toString())return;
+    const l=current();if(!l)return;
+    if(cut&&l.locked){e.preventDefault();notify('Desbloqueie a camada para recortá-la.');return}
+    const token=crypto.randomUUID(),plain=clipboardPrefix+(l.name||'Elemento')+' ['+token+']';
+    e.clipboardData.setData('text/plain',plain);
+    try{e.clipboardData.setData(clipboardType,token)}catch{}
+    e.preventDefault();copiedLayer={token,plain,layer:copy(l)};
+    if(cut){snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();notify('Camada recortada.')}
+    else notify('Camada copiada.');
+  }
+  document.addEventListener('copy',e=>copySelection(e),{signal:keyboard.signal});
+  document.addEventListener('cut',e=>copySelection(e,true),{signal:keyboard.signal});
+  document.addEventListener('paste',e=>{
+    if(!shortcutAllowed(e)||preview||pen||!e.clipboardData)return;
+    const clipboard=e.clipboardData,plain=clipboard.getData('text/plain'),token=clipboard.getData(clipboardType);
+    try{
+      if(copiedLayer&&(token===copiedLayer.token||plain===copiedLayer.plain)){
+        e.preventDefault();pasteLayer(copiedLayer.layer);return
+      }
+      const item=Array.from(clipboard.items||[]).find(v=>v.kind==='file'&&['image/png','image/jpeg','image/webp'].includes(v.type));
+      const file=item?.getAsFile()||Array.from(clipboard.files||[]).find(v=>['image/png','image/jpeg','image/webp'].includes(v.type));
+      if(file){e.preventDefault();uploadImage(file);return}
+      if(plain.trim()&&!plain.startsWith(clipboardPrefix)){
+        e.preventDefault();const l=makeLayer('text',doc.height);l.text=plain.trim().slice(0,400);pasteLayer(l);
+      }
+    }catch(error){notify(error.message||String(error))}
+  },{signal:keyboard.signal});
+  document.addEventListener('keydown',e=>{
+    if(!shortcutAllowed(e))return;
+    if(e.key==='Escape'&&pen){e.preventDefault();endPen(true);return}
+    if(preview||pen||e.altKey)return;
+    const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+    const action=mod?(key==='z'?(e.shiftKey?'redo':'undo'):key==='y'?'redo':key==='d'?'duplicate':key==='s'?'save':null):(['Delete','Backspace'].includes(e.key)&&current()?'delete':null);
+    if(action){e.preventDefault();if(!e.repeat)root.querySelector('[data-creative="'+action+'"]')?.click();return}
+    if(!mod&&e.key==='Escape'){selected=null;render();return}
+    const l=current();if(!mod&&l&&!l.locked&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault();snapshot();const step=e.shiftKey?10:1;
+      if(e.key==='ArrowLeft')l.x-=step;if(e.key==='ArrowRight')l.x+=step;
+      if(e.key==='ArrowUp')l.y-=step;if(e.key==='ArrowDown')l.y+=step;
+      draw();
+    }
+  },{signal:keyboard.signal});
+  const monitor=new MutationObserver(()=>{if(!root.isConnected||!root.contains(stage)){keyboard.abort();monitor.disconnect()}});
+  monitor.observe(document.body,{childList:true,subtree:true});
+  keyboard.signal.addEventListener('abort',()=>monitor.disconnect(),{once:true});
   render();return {data,dirty:()=>dirty};
 }
