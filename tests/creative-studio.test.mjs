@@ -163,3 +163,25 @@ test('Seleção de texto oferece as duas alças, bloqueadas para outras formas',
   assert.match(src,/resizeCreativeTextWidth\(drag,dx,drag\.widthSide\)/);
   assert.match(src,/smartBounds\(canvas\.getContext\('2d'\),smart\)\.height/);
 });
+
+test('Sombra personalizada acompanha cópia e template editável, sem mudar o modelo mestre',async()=>{
+  const {normalizeSmartTemplate,drawSmartLayers}=await import('../smart-filters.js');
+  const d=blankDesign(1350),t=makeLayer('text'),rect=makeLayer('rect');
+  t.shadow=true;t.shadowSettings={color:'#7733ee',opacity:.73,blur:24,distance:18,angle:180};t.binding='phone';d.layers=[rect,t];
+  const resolved=resolveDesign(d,company),template=normalizeSmartTemplate({version:1,height:1350,layers:editableLayers(resolved),fonts:[]});
+  assert.equal(template.layers[0].text,company.phone);
+  assert.deepEqual(template.layers[0].shadowSettings,t.shadowSettings);
+  assert.equal(template.layers[0].shadow,true);
+  const calls=[],ctx={save(){},restore(){},measureText(t){return {width:t.length*20}},fillText(){calls.push([this.shadowColor,this.shadowBlur,this.shadowOffsetX,this.shadowOffsetY])}};
+  drawSmartLayers(ctx,template);
+  assert.deepEqual(calls[0],['rgba(119,51,238,0.73)',24,-18,0]);
+  template.layers[0].shadowSettings.opacity=0;
+  assert.equal(d.layers[1].shadowSettings.opacity,.73);
+  assert.equal(editableLayers({layers:[makeLayer('text')]})[0].shadow,false);
+});
+test('Painel de sombra oferece controles por texto e quatro estilos rápidos',()=>{
+  const src=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  for(const control of ['shadow.color','shadow.opacity','shadow.blur','shadow.distance','shadow.angle','shadow-soft','shadow-deep','shadow-hard','shadow-glow'])assert.ok(src.includes(control),control);
+  assert.match(src,/data-prop="shadow"/);
+  assert.match(src,/snapshot\(\);l\.shadow=true;l\.shadowSettings=normalizeTextShadow\(preset\)/);
+});
