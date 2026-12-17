@@ -1,4 +1,4 @@
-import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES} from './creative-core.js';
+import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii} from './creative-core.js';
 import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
 import {SMART_FONTS,loadSmartFonts} from './smart-filters.js';
 import {editableLayers} from './creative-core.js';
@@ -44,7 +44,14 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     let p='<strong>'+esc(l.name)+'</strong><div class="creative-two">'+field('w','Largura',Math.round(l.w),'number','min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
     if(l.type==='text')p+='<label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>'+select('align','Alinhamento',[['left','Esquerda'],['center','Centro'],['right','Direita']],l.align);
-    if(l.type==='rect')p+=field('radius','Cantos arredondados',l.radius,'number','min="0" max="1080"');
+    if(['rect','triangle','path','image'].includes(l.type)){
+      const max=cornerRadiusLimit(l.w,l.h),limits='min="0" max="'+max+'" step="1"';
+      p+=field('radius','Arredondamento dos cantos',clamp(l.radius,0,max),'range',limits);
+      if(['rect','image'].includes(l.type)){
+        const radii=effectiveCornerRadii(l);
+        p+='<details '+(Array.isArray(l.cornerRadii)?'open':'')+'><summary>Cantos individuais</summary>'+[['Superior esquerdo',0],['Superior direito',1],['Inferior direito',2],['Inferior esquerdo',3]].map(([label,i])=>field('corner.'+i,label,radii[i],'range',limits)).join('')+'</details>';
+      }
+    }
     if(!['logo','image'].includes(l.type)){
       p+='<hr><h3>Preenchimento</h3>';
       if(l.type!=='text')p+=select('fill.kind','Tipo',[['solid','Cor sólida'],['linear','Degradê linear'],['radial','Degradê radial']],l.fill.kind);
@@ -105,8 +112,9 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   function applyProperty(el,l){
     const k=el.dataset.prop;let v=['number','range'].includes(el.type)?Number(el.value):el.value;
     if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
+    else if(k.startsWith('corner.')){const radii=effectiveCornerRadii(l);radii[Number(k.split('.')[1])]=clamp(v,0,cornerRadiusLimit(l.w,l.h));l.cornerRadii=radii}
     else if(k.startsWith('fill.')){l.fill[k.split('.')[1]]=v}
-    else{if(k==='opacity')v=clamp(v/100,0,1);if(k==='w'||k==='h')v=clamp(v,10,3840);if(k==='size')v=clamp(v,12,500);if(k==='radius')v=clamp(v,0,1080);l[k]=v}
+    else{if(k==='opacity')v=clamp(v/100,0,1);if(k==='w'||k==='h')v=clamp(v,10,3840);if(k==='size')v=clamp(v,12,500);if(k==='radius'){v=clamp(v,0,cornerRadiusLimit(l.w,l.h));if(Array.isArray(l.cornerRadii))l.cornerRadii=[v,v,v,v]}l[k]=v}
   }
   root.addEventListener('input',e=>{
     const el=e.target,l=current();if(!l||el.type!=='range'||!el.dataset.prop)return;
