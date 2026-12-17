@@ -1,3 +1,7 @@
+import { mountCreativeEditor } from './creative-editor.js';
+import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
+import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy } from './creative-storage.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
 
@@ -97,7 +101,7 @@ function exitAdminTest(){
   app.selectedCategory=null;app.selectedFilter=null;
   render();window.scrollTo(0,0);
 }
-function navigate(page){if(app.page==='smart-admin'&&page!=='smart-admin')clearSmartAdmin();document.body.classList.remove('mobile-menu-lock');if(app.page==='camera'&&page!=='camera')stopCamera();if(page!=='preview')clearCapturedPhoto();if(page!=='camera')clearGalleryPhoto();app.page=page;app.selectedFilter=null;render();window.scrollTo(0,0);}
+function navigate(page){if(app.page==='creative-editor'&&app.creativeEditor?.dirty()&&!confirm('Sair sem salvar o design?'))return;if(app.page==='creative-editor'){app.creativeDraft=null;app.creativeEditor=null;}if(app.page==='smart-admin'&&page!=='smart-admin')clearSmartAdmin();document.body.classList.remove('mobile-menu-lock');if(app.page==='camera'&&page!=='camera')stopCamera();if(page!=='preview')clearCapturedPhoto();if(page!=='camera')clearGalleryPhoto();app.page=page;app.selectedFilter=null;render();window.scrollTo(0,0);}
 function studioCredits(extraClass=''){
   return `<footer class="studio-credits ${extraClass}" aria-label="Créditos do aplicativo">
     <span>Desenvolvido por <strong>@henriquedomarketing</strong></span>
@@ -215,7 +219,7 @@ function layout(content){const admin=app.profile?.role==='admin';
       ${cameraDrawer}
     </div>`;
   }
-  const menu=[['dashboard','◫ Visão geral'],['clients','♙ Clientes'],['filters','▧ Filtros PNG'],['test-filters','◉ Testar filtros'],['finance','▤ Financeiro'],['settings','⚙ Configurações']];
+  const menu=[['dashboard','◫ Visão geral'],['clients','♙ Clientes'],['filters','▧ Filtros PNG'],['creative','✦ Studio Criativo'],['test-filters','◉ Testar filtros'],['finance','▤ Financeiro'],['settings','⚙ Configurações']];
   return `<div class="layout admin-layout ${app.adminSensitiveHidden?'admin-sensitive-hidden':''}" id="adminLayout">
     <button type="button" class="mobile-menu-backdrop" data-act="close-mobile-menu" tabindex="-1" aria-label="Fechar menu"></button>
     <aside class="sidebar" id="adminSidebar" aria-label="Menu administrativo">
@@ -253,7 +257,7 @@ function layout(content){const admin=app.profile?.role==='admin';
 }
 function table(headings,rows){return `<div class="table-wrap"><table class="table"><thead><tr>${headings.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td class="empty" colspan="${headings.length}">Nenhum registro encontrado</td></tr>`}</tbody></table></div>`}
 function dashboard(){const overdue=app.invoices.filter(i=>dueStatus(i)==='overdue'),unpaid=app.invoices.filter(i=>i.status==='pending');return header('DASHBOARD','Visão geral','Os indicadores abaixo são calculados a partir dos seus dados reais.',button('Cadastrar cliente','add-client'))+`<div class="stats">${stat('Clientes',app.companies.length,'Máximo permitido: 100')}${stat('Clientes ativos',app.companies.filter(x=>x.active).length,'Contas habilitadas')}${stat('Filtros PNG',app.filters.length,'Arquivos cadastrados')}${stat('A receber',brl(unpaid.reduce((sum,i)=>sum+Number(i.amount),0)),unpaid.length+' cobranças abertas • '+overdue.length+' vencidas')}</div>`+`<div class="card"><h2>Próximos vencimentos</h2>${table(['CLIENTE','VENCIMENTO','VALOR','STATUS'],app.invoices.slice().filter(i=>i.status==='pending').sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(0,8).map(i=>`<tr><td><b>${escapeHtml(companyName(i.company_id))}</b></td><td>${sensitiveValue(dateBR(i.due_date))}</td><td>${sensitiveValue(brl(i.amount))}</td><td>${badge(dueStatus(i))}</td></tr>`).join(''))}</div>`}
-function clients(){return header('GERENCIAMENTO','Clientes','Cada empresa terá seu próprio login e seus próprios filtros.',button('Novo cliente','add-client'))+`<div class="card">${table(['CLIENTE','SITUAÇÃO','MENSALIDADE','VENCIMENTO','AÇÕES'],app.companies.map(c=>`<tr><td><div class="company-admin-name"><span class="company-admin-logo">${brandImg(c,'company-admin-logo-img')||'<span>▣</span>'}</span><span><b>${escapeHtml(c.name)}</b><small>Usuário: ${escapeHtml(c.login_username||'Não configurado')}</small></span></div></td><td>${badge(c.access_paused?'paused':c.active?'active':'inactive')}</td><td>${Number(c.monthly_fee)>0?sensitiveValue(brl(c.monthly_fee)):'<span class="free-client-label">Gratuito / isento</span>'}</td><td>${Number(c.monthly_fee)>0&&c.next_due_date?sensitiveValue(dateBR(c.next_due_date)):'—'}</td><td><div class="actions">${action('edit-client',c.id,'Editar')}${action('toggle-client-access',c.id,c.access_paused?'Reativar acesso':'Pausar acesso',c.access_paused?'client-access-resume':'client-access-pause')}${action('reset-password',c.id,'Nova senha')}${action('remove-client',c.id,'Excluir','danger')}</div></td></tr>`).join(''))}</div>`}
+function clients(){return header('GERENCIAMENTO','Clientes','Cada empresa terá seu próprio login e seus próprios filtros.',button('Novo cliente','add-client'))+`<div class="card">${table(['CLIENTE','SITUAÇÃO','MENSALIDADE','VENCIMENTO','AÇÕES'],app.companies.map(c=>`<tr><td><div class="company-admin-name"><span class="company-admin-logo">${brandImg(c,'company-admin-logo-img')||'<span>▣</span>'}</span><span><b>${escapeHtml(c.name)}</b><small>Usuário: ${escapeHtml(c.login_username||'Não configurado')}</small></span></div></td><td>${badge(c.access_paused?'paused':c.active?'active':'inactive')}</td><td>${Number(c.monthly_fee)>0?sensitiveValue(brl(c.monthly_fee)):'<span class="free-client-label">Gratuito / isento</span>'}</td><td>${Number(c.monthly_fee)>0&&c.next_due_date?sensitiveValue(dateBR(c.next_due_date)):'—'}</td><td><div class="actions">${action('edit-client',c.id,'Editar')}${c.creative_profile?action('creative-retry',c.id,'Conferir geração'):''}${action('toggle-client-access',c.id,c.access_paused?'Reativar acesso':'Pausar acesso',c.access_paused?'client-access-resume':'client-access-pause')}${action('reset-password',c.id,'Nova senha')}${action('remove-client',c.id,'Excluir','danger')}</div></td></tr>`).join(''))}</div>`}
 
 
 function orderedCategoriesForCompany(companyId){
@@ -398,6 +402,7 @@ function filters(){
           <b title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</b>
           <small title="${escapeHtml(companyName(f.company_id))} · ${escapeHtml(categoryName(f.category_id))}">${escapeHtml(companyName(f.company_id))} · ${escapeHtml(categoryName(f.category_id))}</small>
           ${f.active===false?'<small>Rascunho</small>':f.smart_template?'<small>Textos editáveis</small>':''}
+          ${f.creative_design?`<button type="button" class="small-action" data-act="creative-copy" data-id="${escapeHtml(f.id)}">Editar design</button>`:''}
           <button type="button" class="small-action filter-card-manage" data-act="view-filter" data-id="${escapeHtml(f.id)}">Visualizar e editar</button>
         </div>
       </article>`).join('')}</div>`:'<div class="empty">Nenhum filtro nesta seleção. Escolha outra empresa ou categoria.</div>'}
@@ -3354,7 +3359,7 @@ async function saveSmartAdmin(publish){
   let newPath=null;
   try{
     if(d.file){await validatePNG(d.file);const path=d.companyId+'/'+id()+'.png';const {error}=await api.storage.from('company-filters').upload(path,d.file,{contentType:'image/png',upsert:false});if(error)throw error;newPath=path;}
-    const payload={name:d.name.trim(),category_id:d.categoryId,active:publish,smart_template:template};if(newPath)payload.storage_path=newPath;
+    const payload={name:d.name.trim(),category_id:d.categoryId,active:publish,smart_template:template};if(newPath){payload.storage_path=newPath;if(d.record?.creative_design)payload.creative_design=null;}
     if(d.record){const {data,error}=await api.from('filters').update(payload).eq('id',d.record.id).eq('company_id',d.record.company_id).eq('storage_path',d.record.storage_path).select('id').single();if(error||!data)throw error||Error('O filtro foi alterado por outra sessão.');}
     else{payload.company_id=d.companyId;payload.sort_order=app.filters.filter(f=>f.category_id===d.categoryId).reduce((m,f)=>Math.max(m,Number(f.sort_order)||0),-1)+1;const {error}=await api.from('filters').insert(payload);if(error)throw error;}
   }catch(error){if(newPath)await api.storage.from('company-filters').remove([newPath]);d.saving=false;for(const el of [$('smartPublish'),$('smartDraft')])if(el)el.disabled=false;toast(errorMessage(error));return}
@@ -3383,6 +3388,86 @@ async function filterPreviewUrl(filter){
   return smartThumbs.get(filter.id);
 }
 
+/* Studio Criativo: admin-only library; does not load or generate for client sessions. */
+function creativeLibraryView(){
+  return header('CRIAÇÃO','Studio Criativo','Crie modelos mestres e distribua cópias somente aos próximos clientes cadastrados.',button('Novo modelo','creative-new'))+
+    '<div class="card"><div class="toolbar"><h2>Biblioteca de modelos</h2><button class="btn" data-act="creative-refresh">Atualizar</button></div><div id="creativeLibrary"><p class="muted">Carregando modelos…</p></div></div>';
+}
+async function mountCreativeLibrary(){
+  const el=$('creativeLibrary');if(!el)return;
+  try{
+    const masters=await listCreativeMasters(api);if(!el.isConnected)return;app.creativeMasters=masters;
+    el.innerHTML=masters.length?'<div class="creative-library">'+masters.map(m=>`<article class="creative-tile"><canvas data-creative-thumb="${escapeHtml(m.id)}"></canvas><h3>${escapeHtml(m.name)}</h3><p>${escapeHtml(m.category)} · ${m.design.height===1350?'Feed':'Stories'} · ${m.published?'Disponível':'Rascunho'}</p><div class="actions">${action('creative-edit',m.id,'Editar')}${action('creative-duplicate',m.id,'Duplicar')}${action('creative-delete',m.id,'Excluir','danger')}</div></article>`).join('')+'</div>':'<div class="empty">Nenhum modelo ainda. Crie seu primeiro modelo mestre.</div>';
+    for(const canvas of el.querySelectorAll('[data-creative-thumb]')){const m=masters.find(x=>x.id===canvas.dataset.creativeThumb);if(m)paintCreative(canvas,m.design)}
+  }catch(err){if(el.isConnected)el.textContent='Studio Criativo indisponível. Verifique a migração do banco: '+errorMessage(err)}
+}
+function creativeEditorView(){return '<div id="creativeEditor"></div>'}
+async function openCreativePage(record=null,filter=null,duplicate=false){
+  if(app.profile?.role!=='admin')return;
+  const draft={record:duplicate?null:record,filter,initial:duplicate?{...copy(record),name:record.name+' (cópia)',published:false}:record,company:null,logo:null};
+  if(filter){
+    const company=app.companies.find(c=>c.id===filter.company_id);if(!company)throw Error('Empresa não encontrada.');
+    draft.company=company;draft.initial={name:filter.name,category:categoryName(filter.category_id),design:copy(filter.creative_design)};
+    // Honor newer edits made in the existing intelligent text editor.
+    if(filter.smart_template){
+      const model=draft.initial.design,latest=filter.smart_template.layers;
+      model.layers=model.layers.filter(l=>l.type!=='text'||latest.some(t=>t.id===l.id));
+      for(const t of latest){let l=model.layers.find(l=>l.id===t.id);if(!l){l=makeLayer('text',model.height);l.id=t.id;model.layers.push(l)}Object.assign(l,{x:t.x,y:t.y,w:t.width,size:t.size,text:t.text,font:t.font,weight:t.weight,align:t.align});l.fill.stops[0].color=t.color}
+    }
+    if(company.logo_path)draft.logo=await readCreativeImage(await brandLogoUrl(company));
+  }
+  app.creativeDraft=draft;app.page='creative-editor';app.modal=null;render();window.scrollTo(0,0);
+}
+function mountCreativePage(){
+  const d=app.creativeDraft,el=$('creativeEditor');if(!d||!el)return;
+  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async data=>{
+    if(app.profile?.role!=='admin')throw Error('Acesso exclusivo do administrador.');
+    if(d.filter){
+      await updateCreativeCopy(api,d.filter,data,d.logo,{validatePNG});
+      if(app.images.has(d.filter.id)){URL.revokeObjectURL(app.images.get(d.filter.id));app.images.delete(d.filter.id)}
+      clearSmartThumb(d.filter.id);app.creativeDraft=null;app.creativeEditor=null;app.page='filters';await loadData();
+    }else{
+      // Prevent an unusable published master from blocking the next onboarding.
+      if(data.published){
+        await prepareCreativeImages(data.design);
+        const canvas=document.createElement('canvas');
+        paintCreative(canvas,data.design,{includeText:false,placeholder:true});
+        try{await validatePNG(new File([await canvasPNG(canvas)],'modelo.png',{type:'image/png'}));}
+        catch(error){throw Error('Este modelo não pode ser publicado: '+errorMessage(error)+' Ajuste a base da arte ou salve como rascunho.')}
+      }
+      d.record=await saveCreativeMaster(api,d.record,data);d.initial=d.record;
+    }
+  }});
+}
+function creativeCompanyFields(c){
+  const p=c?.creative_profile||{};
+  return `<div class="branding-form-section"><strong>Paleta para os modelos</strong><p>As cores só serão aplicadas nos elementos vinculados. A interface do Filtros Studio não muda.</p><div class="creative-two">
+    ${field('creative_primary','Cor principal',p.primary||'#001893','color',false)}
+    ${field('creative_secondary','Cor secundária',p.secondary||'#101d39','color',false)}
+    ${field('creative_neutral','Cor neutra',p.neutral||'#ffffff','color',false)}
+    </div></div><div class="branding-form-section"><strong>Dados para textos dinâmicos (opcionais)</strong>
+    ${field('creative_address','Endereço',p.address||'','text',false)}
+    ${field('creative_whatsapp','WhatsApp',p.whatsapp||'','tel',false)}
+    ${field('creative_instagram','Instagram (@)',p.instagram||'','text',false)}
+    ${field('creative_facebook','Facebook (@)',p.facebook||'','text',false)}
+    ${field('creative_tiktok','TikTok (@)',p.tiktok||'','text',false)}
+    ${!c?'<p class="muted">Os modelos mestres disponíveis no momento do cadastro serão gerados exclusivamente para este novo cliente.</p>':'<p class="muted">Alterar estes dados não modifica filtros existentes automaticamente.</p>'}</div>`;
+}
+function mountCreativeLogoPreview(){
+  const input=$('companyLogo'),preview=$('creativeLogoPreview'),scale=$('creativeLogoScale');if(!input||!preview||!scale)return;
+  let url=null,request=0;
+  async function recalc(){
+    const file=input.files[0];if(!file){preview.hidden=true;return}const req=++request;
+    try{await validateCompanyLogo(file);const f=await normalizedLogo(file,Number(scale.value)/100,Number($('creativeLogoX').value),Number($('creativeLogoY').value));if(req!==request||!preview.isConnected)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);preview.src=url;preview.hidden=false;}
+    catch(e){toast(errorMessage(e));}
+  }
+  input.addEventListener('change',recalc);for(const id of ['creativeLogoScale','creativeLogoX','creativeLogoY'])$(id).addEventListener('input',recalc);
+}
+async function resumeCreativeOnboarding(companyId){
+  const job=await pendingCreativeJob(api,companyId);if(!job){toast('Não há geração pendente para esta empresa.');return}
+  await runCreativeJob(api,companyId,{validatePNG,notify:toast});await loadData();toast('Modelos individuais gerados com sucesso.');
+}
+
 function render(){
   ensurePhotoEditorStyles();
   disposeSmartStage();
@@ -3408,12 +3493,14 @@ function render(){
   const admin=app.profile.role==='admin';
   const testing=admin&&app.adminTest.active&&['camera','preview'].includes(app.page);
   const content=admin&&!testing
-    ? ({dashboard,clients,filters,'smart-admin':adminSmartView,'test-filters':testFilters,finance,settings}[app.page]||dashboard)()
+    ? ({dashboard,clients,filters,'creative':creativeLibraryView,'creative-editor':creativeEditorView,'smart-admin':adminSmartView,'test-filters':testFilters,finance,settings}[app.page]||dashboard)()
     : (app.page==='preview'&&app.captureData?previewView():
        app.page==='camera'&&app.selectedCategory?cameraView():clientCategories());
   $('root').innerHTML=layout(content);
   hydrateImages();hydrateBrandLogos();
   if(admin&&app.page==='smart-admin')mountSmartAdmin();
+  if(admin&&app.page==='creative')mountCreativeLibrary();
+  if(admin&&app.page==='creative-editor')mountCreativePage();
   if((!admin||testing)&&app.page==='camera'&&app.selectedCategory){
     if(!app.galleryPhoto)startCamera();
     if(app.selectedFilter)selectFilter(app.selectedFilter);
@@ -3564,7 +3651,11 @@ function companyModal(cid){
         <label for="companyLogo">Logo PNG — qualquer tamanho e proporção (máximo 2 MB)${c?' — opcional para substituir':''}</label>
         <input id="companyLogo" type="file" name="logo" accept=".png,image/png" ${c?'':'required'}>
       </div>
+      <div class="creative-logo-controls"><img class="creative-logo-preview" id="creativeLogoPreview" alt="Prévia padronizada" hidden>
+      <label class="creative-field">Enquadramento em PNG 1080 × 1080<input type="range" id="creativeLogoScale" name="logo_scale" min="10" max="100" value="100"></label>
+      <div class="creative-two"><label class="creative-field">Horizontal<input type="range" id="creativeLogoX" name="logo_x" min="-486" max="486" value="0"></label><label class="creative-field">Vertical<input type="range" id="creativeLogoY" name="logo_y" min="-486" max="486" value="0"></label></div></div>
     </div>
+    ${creativeCompanyFields(c)}
     <div class="optional-billing-section">
       <strong>Financeiro e contato <span>(opcionais)</span></strong>
       <p class="muted">Sem mensalidade, o usuário é gratuito/isento e não gera cobranças. O telefone também pode ficar vazio. Para cobrar, informe um valor e o dia ou a data de vencimento.</p>
@@ -3577,6 +3668,7 @@ function companyModal(cid){
     ${endForm}</form>`;
   openModal(c?'Editar cliente':'Cadastrar cliente',frm,'clientForm');
   app.modal.recordId=c?.id||null;
+  mountCreativeLogoPreview();
 }
 function categoryModal(cid){
   const c=app.categories.find(x=>x.id===cid);
@@ -3735,7 +3827,7 @@ async function saveFilterChanges(form){
       uploaded=true;
     }
     const payload={name,category_id:categoryId};
-    if(replacementPath)payload.storage_path=replacementPath;
+    if(replacementPath){payload.storage_path=replacementPath;if(filter.creative_design)payload.creative_design=null;}
     const {data,error}=await api.from('filters').update(payload)
       .eq('id',filter.id).eq('company_id',filter.company_id)
       .eq('storage_path',filter.storage_path).select('id').single();
@@ -4017,13 +4109,15 @@ async function handleForm(event){event.preventDefault();const form=event.target;
     return;
   }
   const values=Object.fromEntries(new FormData(form));const button=form.querySelector('button[type=submit]');if(button)button.disabled=true;try{if(form.id==='authForm')return await authSubmit(form);if(form.id==='clientForm'){
-  const logo=values.logo instanceof File&&values.logo.size>0?values.logo:null;
+  let logo=values.logo instanceof File&&values.logo.size>0?values.logo:null;
   await validateCompanyLogo(logo);
+  if(logo)logo=await normalizedLogo(logo,Number(values.logo_scale||100)/100,Number(values.logo_x||0),Number(values.logo_y||0));
+  const creativeProfile=companyCreativeProfile(values);
   const c=app.companies.find(x=>x.id===app.modal?.recordId);
   if(c){
     const username=normalizeClientUsername(values.username);
     const billing=clientBillingFromForm(values);
-    const payload={name:values.name,phone:String(values.phone||'').trim(),
+    const payload={name:values.name,phone:String(values.phone||'').trim(),creative_profile:creativeProfile,
       ...billing,active:values.active==='true'};
     const {error}=await api.from('companies').update(payload).eq('id',c.id);
     if(error)throw error;
@@ -4032,12 +4126,16 @@ async function handleForm(event){event.preventDefault();const form=event.target;
   }else{
     if(!logo)throw Error('Envie a logo da empresa em PNG (até 2 MB).');
     const billing=clientBillingFromForm(values);
+    await listCreativeMasters(api,true);
     const created=await manager({action:'create',name:values.name,username:normalizeClientUsername(values.username),password:values.password,
-      phone:String(values.phone||'').trim(),...billing});
-    try{await saveCompanyBrand(created.company_id,values,logo,null);}
-    catch(error){
-      await loadData();
-      throw new Error('Cliente cadastrado, mas a personalização ficou pendente: '+errorMessage(error)+'. Abra Editar para reenviar a logo.');
+      phone:String(values.phone||'').trim(),creative_profile:creativeProfile,...billing});
+    try{
+      if(!created.creative_initialized)throw Error('A função do servidor precisa ser atualizada para o Studio Criativo.');
+      await saveCompanyBrand(created.company_id,values,logo,null);
+      await runCreativeJob(api,created.company_id,{validatePNG,notify:toast});
+    }catch(error){
+      app.modal=null;await loadData();
+      throw new Error('Cliente cadastrado, mas a personalização ficou pendente: '+errorMessage(error)+'. Confira os dados em Clientes e use Conferir geração.');
     }
   }
 }if(form.id==='categoryForm'){const p={company_id:values.company_id,name:values.name.trim()};const q=app.modal.recordId?api.from('categories').update(p).eq('id',app.modal.recordId):api.from('categories').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='invoiceForm'){const p={company_id:values.company_id,amount:Number(values.amount),due_date:values.due_date,status:values.status,paid_at:values.status==='paid'?new Date().toISOString():null,notes:values.notes||null};const q=app.modal.recordId?api.from('invoices').update(p).eq('id',app.modal.recordId):api.from('invoices').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='filterForm')await filterUpload(form);if(form.id==='editFilterForm')await saveFilterChanges(form);if(form.id==='passwordForm')await manager({action:'reset_password',company_id:app.modal.recordId,password:values.password});if(form.id==='settingsForm'){const support=String(values.supportWhatsapp||'').trim();const digits=support.replace(/\D/g,'');if(support&&!(digits.length===10||digits.length===11||digits.length===12&&digits.startsWith('55')||digits.length===13&&digits.startsWith('55')))throw new Error('Informe um WhatsApp com DDD válido, como (44) 99999-9999.');const branding={...app.settings.branding,appName:values.appName,supportWhatsapp:support};const {error}=await api.from('app_settings').upsert({key:'branding',value:branding});if(error)throw error;}clearFilterDraftUrl();clearFilterBatch();app.modal=null;await loadData();toast('Alterações salvas com sucesso.');}catch(error){toast(errorMessage(error))}finally{if(button?.isConnected)button.disabled=false;}}
@@ -4407,7 +4505,18 @@ function filterNumberClickCapture(event){
   event.preventDefault();event.stopImmediatePropagation();filterHoldConsumed=false;
 }
 
-async function click(event){const target=event.target.closest('[data-act],[data-nav]');if(!target)return;if(target.dataset.nav){navigate(target.dataset.nav);return;}const act=target.dataset.act,uid=target.dataset.id;try{if(act==='toggle-admin-sensitive'){toggleAdminSensitive();return;}if(act==='check-client-access'){
+async function click(event){const target=event.target.closest('[data-act],[data-nav]');if(!target)return;if(target.dataset.nav){navigate(target.dataset.nav);return;}const act=target.dataset.act,uid=target.dataset.id;try{if(act.startsWith('creative-')){
+  if(app.profile?.role!=='admin')return;
+  const record=app.creativeMasters?.find(m=>m.id===uid);
+  if(act==='creative-new')await openCreativePage();
+  if(act==='creative-edit'&&record)await openCreativePage(record);
+  if(act==='creative-duplicate'&&record)await openCreativePage(record,null,true);
+  if(act==='creative-delete'&&record&&confirm('Excluir modelo mestre? As cópias dos clientes permanecerão intactas.')){await deleteCreativeMaster(api,record.id);await mountCreativeLibrary();}
+  if(act==='creative-refresh')await mountCreativeLibrary();
+  if(act==='creative-copy'){const f=app.filters.find(f=>f.id===uid&&f.creative_design);if(f)await openCreativePage(null,f)}
+  if(act==='creative-retry')await resumeCreativeOnboarding(uid);
+  return;
+}if(act==='toggle-admin-sensitive'){toggleAdminSensitive();return;}if(act==='check-client-access'){
   if(app.profile?.role==='admin')return;
   await loadData();
   if(app.company?.access_paused||app.company?.active===false)toast('O acesso ainda está pausado. Entre em contato com o suporte.');

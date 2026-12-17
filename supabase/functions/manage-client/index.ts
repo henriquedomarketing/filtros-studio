@@ -51,12 +51,47 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Mensalidade inválida. Deixe em branco para cadastrar um usuário gratuito." }, 400);
     if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31)
       return json({ error: "Para um cliente pagante, informe o dia do vencimento ou a data do próximo vencimento." }, 400);
+    // Studio Criativo is opt-in by the new admin form. Older frontends omit this property.
+    const rawCreative = body.creative_profile;
+    let creativeProfile: Record<string, string> | null = null;
+    let creativeMasters: Record<string, unknown>[] = [];
+    if (rawCreative !== undefined) {
+      if (!rawCreative || typeof rawCreative !== "object" || Array.isArray(rawCreative))
+        return json({ error: "Identidade visual inválida." }, 400);
+      const input = rawCreative as Record<string, unknown>;
+      creativeProfile = {};
+      for (const field of ["primary", "secondary", "neutral"]) {
+        const value = safeText(input[field], 7);
+        if (!/^#[0-9a-f]{6}$/i.test(value)) return json({ error: "Cor inválida: " + field }, 400);
+        creativeProfile[field] = value;
+      }
+      for (const field of ["address", "whatsapp", "instagram", "facebook", "tiktok"])
+        creativeProfile[field] = safeText(input[field], 400);
+      const { data: masterRows, error: masterError } = await adminApi.from("creative_masters")
+        .select("id,name,category,design").eq("published", true).order("created_at");
+      if (masterError) return json({ error: "Não foi possível consultar os modelos mestres. Nenhuma empresa foi criada." }, 503);
+      creativeMasters = masterRows || [];
+      // Validate the size before creating an account. The persisted snapshot
+      // has a 10 MB budget, including the database JSON representation.
+      if (new TextEncoder().encode(JSON.stringify(creativeMasters)).length > 9500000)
+        return json({ error: "Biblioteca de modelos muito grande. Reduza o tamanho das imagens ou deixe alguns modelos como rascunho. Nenhuma empresa foi criada." }, 400);
+    }
     const { data: createdCompany, error: companyError } = await adminApi.from("companies").insert({
       name, login_username: username, contact_email: null, phone: safeText(body.phone, 50),
+      ...(creativeProfile ? { creative_profile: creativeProfile } : {}),
       monthly_fee: monthlyFee, due_day: dueDay, next_due_date: monthlyFee > 0 ? nextDueDate || null : null
     }).select("id").single();
     if (companyError?.code === "23505") return json({ error: "Esse nome de usuário já está em uso. Escolha outro." }, 409);
     if (companyError || !createdCompany) return json({ error: companyError?.message || "Não foi possível criar a empresa." }, 400);
+    if (creativeProfile && creativeMasters.length) {
+      const { error: jobError } = await adminApi.from("creative_onboarding").insert({
+        company_id: createdCompany.id, masters: creativeMasters
+      });
+      if (jobError) {
+        await adminApi.from("companies").delete().eq("id", createdCompany.id);
+        return json({ error: "Não foi possível preparar os modelos. O login não foi criado." }, 500);
+      }
+    }
     const { data: createdUser, error: userError } = await adminApi.auth.admin.createUser({
       email: internalAuthEmail(username), password, email_confirm: true,
       user_metadata: { display_name: name }
@@ -73,7 +108,7 @@ Deno.serve(async (req: Request) => {
       await adminApi.from("companies").delete().eq("id", createdCompany.id);
       return json({ error: "Erro ao associar login à empresa." }, 500);
     }
-    return json({ ok: true, company_id: createdCompany.id, username });
+    return json({ ok: true, company_id: createdCompany.id, username, creative_initialized: !!creativeProfile });
   }
 
   if (action === "update_username") {
