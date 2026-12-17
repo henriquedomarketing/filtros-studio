@@ -33,3 +33,10 @@
 /* Native inline editor: stays on top of the canvas, with no modal. */
 .creative-stage .creative-inline-text{position:absolute;z-index:4;box-sizing:border-box;resize:none;overflow:auto;border:2px solid #4d75f6;border-radius:4px;padding:3px 5px;background:#fffffffa;color:#172239;outline:1px solid #fff;touch-action:auto;user-select:text;-webkit-user-select:text;pointer-events:auto}
 .creative-stage .creative-inline-text[hidden]{display:none!important}
+
+/* Side handles change only the wrapping width; the corner still scales text. */
+.creative-stage #creativeSelection [data-text-width]{top:50%;bottom:auto;right:auto;left:-10px;width:20px;height:22px;transform:translateY(-50%);border:0;background:transparent;border-radius:5px;cursor:ew-resize;touch-action:none;padding:0;min-width:0;min-height:0}
+.creative-stage #creativeSelection [data-text-width="right"]{left:auto;right:-10px}
+.creative-stage #creativeSelection [data-text-width]::after{content:'';position:absolute;top:2px;bottom:2px;left:6px;right:6px;border:1.5px solid #fff;border-radius:5px;background:#001893;box-shadow:0 0 0 1px #4d75f6;pointer-events:none}
+.creative-stage #creativeSelection [data-resize]{z-index:1}
+@media(pointer:coarse){.creative-stage #creativeSelection [data-text-width]{width:28px;height:30px;left:-14px}.creative-stage #creativeSelection [data-text-width="right"]{left:auto;right:-14px}.creative-stage #creativeSelection [data-text-width]::after{left:10px;right:10px;top:4px;bottom:4px}}
