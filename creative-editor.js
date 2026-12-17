@@ -1,6 +1,6 @@
 import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer} from './creative-core.js';
 import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
-import {SMART_FONTS,loadSmartFonts} from './smart-filters.js';
+import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker} from './smart-filters.js';
 import {editableLayers} from './creative-core.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,17 +15,18 @@ let copiedLayer=null,keyboardController=null;
 const clipboardType='application/x-filtros-studio-layer';
 const clipboardPrefix='Filtros Studio · Camada: ';
 export function mountCreativeEditor(root,{initial=null,company=null,logo=null,save,back,notify=()=>{}}={}){
-  let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false;
+  let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false,inlineEdit=null;
   const isCopy=!!company;
   keyboardController?.abort();
   const keyboard=new AbortController();keyboardController=keyboard;
-  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3><div class="creative-elements">'+btn('rect','▭ Retângulo')+btn('ellipse','◯ Círculo')+btn('triangle','△ Triângulo')+btn('pen','✒ Caneta')+btn('text','T Texto')+btn('logo','▧ Logo')+btn('image','＋ Imagem / PNG')+'</div><input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-resize aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><p class="creative-layer-hint">Arraste para alterar a ordem.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
-  const $=id=>root.querySelector('#'+id),canvas=$('creativeCanvas'),overlay=$('creativePenCanvas'),stage=$('creativeStage'),selection=$('creativeSelection'),props=$('creativeProps'),list=$('creativeLayers');
+  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3><div class="creative-elements">'+btn('rect','▭ Retângulo')+btn('ellipse','◯ Círculo')+btn('triangle','△ Triângulo')+btn('pen','✒ Caneta')+btn('text','T Texto')+btn('logo','▧ Logo')+btn('image','＋ Imagem / PNG')+'</div><input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-resize aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas><textarea id="creativeInlineText" class="creative-inline-text" aria-label="Editar texto diretamente na arte" maxlength="400" hidden></textarea></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><p class="creative-layer-hint">Arraste para alterar a ordem.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
+  const $=id=>root.querySelector('#'+id),canvas=$('creativeCanvas'),overlay=$('creativePenCanvas'),stage=$('creativeStage'),selection=$('creativeSelection'),props=$('creativeProps'),list=$('creativeLayers'),entry=$('creativeInlineText');
+  const textTaps=createTextTapTracker();
   const current=()=>doc.layers.find(l=>l.id===selected);
   const snapshot=()=>{history.push(copy(doc));if(history.length>60)history.shift();redo=[];dirty=true;};
   function draw(){
-    const d=preview&&!isCopy?resolveDesign(doc,defaultCompany):doc;paintCreative(canvas,d,{logo,placeholder:!preview&&!isCopy});stage.style.aspectRatio='1080 / '+doc.height;
-    const l=current();selection.hidden=!l||pen||preview||l.hidden;if(l){Object.assign(selection.style,{left:l.x/1080*100+'%',top:l.y/doc.height*100+'%',width:l.w/1080*100+'%',height:(l.type==='text'?Math.max(l.h,l.size):l.h)/doc.height*100+'%',transform:'rotate('+(l.type==='text'?0:l.rotation)+'deg)'});selection.querySelector('[data-rotate]').hidden=l.type==='text'||l.locked;selection.querySelector('[data-resize]').hidden=l.locked;}
+    let d=preview&&!isCopy?resolveDesign(doc,defaultCompany):doc;if(inlineEdit)d={...d,layers:d.layers.filter(l=>l.id!==inlineEdit.id)};paintCreative(canvas,d,{logo,placeholder:!preview&&!isCopy});stage.style.aspectRatio='1080 / '+doc.height;
+    const l=current();selection.hidden=!l||pen||preview||l.hidden||!!inlineEdit;if(l){Object.assign(selection.style,{left:l.x/1080*100+'%',top:l.y/doc.height*100+'%',width:l.w/1080*100+'%',height:(l.type==='text'?Math.max(l.h,l.size):l.h)/doc.height*100+'%',transform:'rotate('+(l.type==='text'?0:l.rotation)+'deg)'});selection.querySelector('[data-rotate]').hidden=l.type==='text'||l.locked;selection.querySelector('[data-resize]').hidden=l.locked;}
     overlay.height=doc.height;const ctx=overlay.getContext('2d');ctx.clearRect(0,0,1080,doc.height);
     if(pen&&points.length){ctx.strokeStyle='#3765ff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++){let p=points[i],a=points[i-1];ctx.bezierCurveTo(a.x+a.dx,a.y+a.dy,p.x-p.dx,p.y-p.dy,p.x,p.y)}ctx.stroke();for(const p of points){ctx.fillStyle='#3765ff';ctx.fillRect(p.x-8,p.y-8,16,16);ctx.beginPath();ctx.moveTo(p.x-p.dx,p.y-p.dy);ctx.lineTo(p.x+p.dx,p.y+p.dy);ctx.stroke();}}
   }
@@ -109,7 +110,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     const l=current();if(!l){props.innerHTML='<p class="muted">Selecione uma camada na arte ou na lista.</p>';return}
     let p='<strong>'+esc(l.name)+'</strong><div class="creative-two">'+field('w','Largura',Math.round(l.w),'number','min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
-    if(l.type==='text')p+='<label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>'+select('align','Alinhamento',[['left','Esquerda'],['center','Centro'],['right','Direita']],l.align);
+    if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques na arte para editar.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>'+select('align','Alinhamento',[['left','Esquerda'],['center','Centro'],['right','Direita']],l.align);
     if(['rect','triangle','path','image'].includes(l.type)){
       const max=cornerRadiusLimit(l.w,l.h),limits='min="0" max="'+max+'" step="1"';
       p+=field('radius','Arredondamento dos cantos',clamp(l.radius,0,max),'range',limits);
@@ -132,7 +133,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     props.innerHTML=p;
   }
   function render(){refreshLayers();refreshProps();draw();loadSmartFonts({layers:editableLayers(doc),fonts:[]}).then(draw).catch(()=>{});}
-  function selectLayer(id){selected=id;render()}
+  function selectLayer(id){finishInline();textTaps.reset();selected=id;render()}
   function add(type){snapshot();const l=makeLayer(type,doc.height);l.y+=Math.min(doc.layers.length*35,300);const i=doc.layers.findIndex(v=>v.type==='text');if(type!=='text'&&i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);selectLayer(l.id)}
   function endPen(cancel=false){if(!cancel&&points.length<3)return notify('Adicione ao menos três pontos.');if(!cancel){snapshot();const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(10,Math.max(...points.map(p=>p.x))-x),h=Math.max(10,Math.max(...points.map(p=>p.y))-y);const l=makeLayer('path',doc.height);Object.assign(l,{x,y,w,h,points:points.map(p=>({x:(p.x-x)/w,y:(p.y-y)/h,dx:p.dx/w,dy:p.dy/h}))});const i=doc.layers.findIndex(v=>v.type==='text');if(i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);selected=l.id}pen=false;points=[];$('creativePenTools').hidden=true;render()}
   async function uploadImage(file){
@@ -151,9 +152,9 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     finally{importing=false;const input=$('creativeImageUpload');if(input)input.value=''}
   }
   $('creativeImageUpload').onchange=e=>uploadImage(e.target.files[0]);
-  function data(){return {name:$('creativeName').value.trim(),category:$('creativeCategory').value.trim(),published:$('creativePublished')?.checked??true,design:copy(doc)}}
+  function data(){finishInline();return {name:$('creativeName').value.trim(),category:$('creativeCategory').value.trim(),published:$('creativePublished')?.checked??true,design:copy(doc)}}
   root.addEventListener('click',async e=>{
-    const b=e.target.closest('button');if(!b)return;if(b.dataset.layer){selectLayer(b.dataset.layer);return}
+    const b=e.target.closest('button');if(!b)return;finishInline();textTaps.reset();if(b.dataset.layer){selectLayer(b.dataset.layer);return}
     if(b.dataset.layercmd){const l=doc.layers.find(v=>v.id===b.dataset.id);if(l){snapshot();l[b.dataset.layercmd]=!l[b.dataset.layercmd];render()}return}
     const act=b.dataset.creative;if(!act)return;
     try{
@@ -193,24 +194,69 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     if(!k||!l)return;if(rangeEditing!==el)snapshot();rangeEditing=null;applyProperty(el,l);
     render()
   });
-  $('creativeZoom').oninput=e=>{stage.style.setProperty('--creative-zoom',Number(e.target.value)/100);$('zoomLabel').textContent=e.target.value+'%'};
+  // Keep the native input on the canvas. Only its painted text is hidden
+  // during editing, so selection and mobile keyboards work normally.
+  function positionInline(){
+    const l=doc.layers.find(l=>l.id===inlineEdit?.id);if(!l)return;
+    const smart=editableLayers({layers:[l]})[0];if(!smart)return;
+    const b=smartBounds(canvas.getContext('2d'),smart),scale=Math.max(.01,stage.getBoundingClientRect().width/1080);
+    const width=Math.min(1080,Math.max(l.w,120/scale)),height=Math.min(doc.height,Math.max(b.height+12/scale,44/scale));
+    const font=smartFontStyle(l.font,l.weight);
+    Object.assign(entry.style,{left:clamp(l.x,0,1080-width)/1080*100+'%',top:clamp(l.y,0,doc.height-height)/doc.height*100+'%',width:width/1080*100+'%',height:height/doc.height*100+'%',fontFamily:font.family+', Arial, sans-serif',fontWeight:font.weight,fontSize:Math.max(16,l.size*scale)+'px',textAlign:l.align,lineHeight:1.15});
+  }
+  function openInline(){
+    const l=current();if(!l||l.type!=='text'||l.locked||l.hidden||preview||pen||saving)return;
+    textTaps.reset();inlineEdit={id:l.id,snapshotted:false};entry.value=l.text;entry.hidden=false;positionInline();draw();
+    entry.focus({preventScroll:true});entry.select();
+  }
+  function syncInline(){
+    if(!inlineEdit)return;
+    const l=doc.layers.find(l=>l.id===inlineEdit.id);
+    if(!l)return;
+    const value=entry.value.normalize('NFC').slice(0,400);
+    if(l.text===value)return;
+    if(!inlineEdit.snapshotted){snapshot();inlineEdit.snapshotted=true}
+    l.text=value;
+    const sidebar=props.querySelector('[data-prop="text"]');if(sidebar)sidebar.value=value;
+    refreshLayers();positionInline();
+  }
+  function finishInline(){
+    if(!inlineEdit)return;
+    syncInline();inlineEdit=null;entry.hidden=true;entry.blur();draw();
+  }
+  entry.addEventListener('input',syncInline);
+  entry.addEventListener('blur',finishInline);
+  entry.addEventListener('keydown',e=>{
+    if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){e.preventDefault();finishInline();stage.focus({preventScroll:true})}
+  });
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick'])entry.addEventListener(name,e=>e.stopPropagation());
+  $('creativeZoom').oninput=e=>{stage.style.setProperty('--creative-zoom',Number(e.target.value)/100);$('zoomLabel').textContent=e.target.value+'%';if(inlineEdit)positionInline()};
   const point=e=>{const r=stage.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*1080,y:(e.clientY-r.top)/r.height*doc.height}};
   stage.onpointerdown=e=>{
-    if(preview||e.button>0)return;const p=point(e);e.preventDefault();stage.focus({preventScroll:true});
-    if(pen){points.push({...p,dx:0,dy:0});drag={pen:true,p};stage.setPointerCapture(e.pointerId);draw();return}
+    if(preview||e.button>0)return;
+    if(drag){textTaps.reset();drag.multi=true;return}
+    finishInline();const p=point(e);e.preventDefault();stage.focus({preventScroll:true});
+    if(pen){points.push({...p,dx:0,dy:0});textTaps.reset();drag={pen:true,p,pointerId:e.pointerId};stage.setPointerCapture(e.pointerId);draw();return}
     const resize=e.target.hasAttribute('data-resize'),rotate=e.target.hasAttribute('data-rotate');
     if(!resize&&!rotate){const l=[...doc.layers].reverse().find(l=>!l.hidden&&!l.locked&&hitLayer(l,p));selected=l?.id||null;render()}
-    const l=current();if(!l||l.locked)return;
+    const l=current();if(!l||l.locked){textTaps.reset();return}
     const rotation=l.type==='text'?0:l.rotation,cx=l.x+l.w/2,cy=l.y+l.h/2;
-    drag={p,x:l.x,y:l.y,w:l.w,h:l.h,size:l.size,resize,rotate,rotation,cx,cy,angle:Math.atan2(p.y-cy,p.x-cx),moved:false};stage.setPointerCapture(e.pointerId)
+    drag={p,id:l.id,pointerId:e.pointerId,tapX:e.clientX,tapY:e.clientY,x:l.x,y:l.y,w:l.w,h:l.h,size:l.size,resize,rotate,rotation,cx,cy,angle:Math.atan2(p.y-cy,p.x-cx),moved:false};stage.setPointerCapture(e.pointerId)
   };
-  stage.onpointermove=e=>{if(!drag)return;let p=point(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y;if(drag.pen){const pt=points.at(-1);pt.dx=dx;pt.dy=dy;draw();return}
-    const l=current();if(!l)return;if(!drag.moved&&Math.hypot(dx,dy)>4){snapshot();drag.moved=true}if(!drag.moved)return;
+  stage.onpointermove=e=>{if(!drag||drag.pointerId!==e.pointerId||drag.multi)return;let p=point(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y;if(drag.pen){const pt=points.at(-1);pt.dx=dx;pt.dy=dy;draw();return}
+    const l=current();if(!l)return;if(!drag.moved&&Math.hypot(e.clientX-drag.tapX,e.clientY-drag.tapY)>5){snapshot();drag.moved=true;textTaps.reset()}if(!drag.moved)return;
     if(drag.rotate){const angle=Math.atan2(p.y-drag.cy,p.x-drag.cx);let deg=drag.rotation+(angle-drag.angle)*180/Math.PI;if(e.shiftKey)deg=Math.round(deg/15)*15;l.rotation=Math.round(((deg+180)%360+360)%360-180)}
     else if(drag.resize){const v=rotateVector(dx,dy,-drag.rotation);l.w=clamp(drag.w+v.x,10,2160);l.h=clamp(drag.h+v.y,10,3840);const shift=rotateVector((l.w-drag.w)/2,(l.h-drag.h)/2,drag.rotation);l.x=drag.cx+shift.x-l.w/2;l.y=drag.cy+shift.y-l.h/2;if(l.type==='text')l.size=clamp(drag.size*l.w/drag.w,12,500)}
     else{l.x=Math.round(drag.x+dx);l.y=Math.round(drag.y+dy)}draw()
   };
-  stage.onpointerup=stage.onpointercancel=()=>{drag=null;refreshProps()};
+  function endStageGesture(e){
+    if(!drag||drag.pointerId!==e.pointerId)return;
+    const g=drag;drag=null;refreshProps();
+    const l=current();
+    if(e.type!=='pointerup'||g.pen||g.multi||g.moved||g.resize||g.rotate||!l||l.type!=='text'||l.id!==g.id||Math.hypot(e.clientX-g.tapX,e.clientY-g.tapY)>5){textTaps.reset();return}
+    if(textTaps.tap(l.id,e))openInline();
+  }
+  stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=endStageGesture;
   function shortcutAllowed(e){
     if(!root.isConnected||!root.contains(stage)){keyboard.abort();return false}
     if(e.defaultPrevented||e.isComposing||saving||importing)return false;
@@ -261,6 +307,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   },{signal:keyboard.signal});
   document.addEventListener('keydown',e=>{
     if(!shortcutAllowed(e))return;
+    if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&e.target===stage&&current()?.type==='text'){e.preventDefault();openInline();return}
     if(e.key==='Escape'&&layerDrag){e.preventDefault();finishLayerDrag(true);return}
     if(e.key==='Escape'&&pen){e.preventDefault();endPen(true);return}
     if(preview||pen||e.altKey)return;

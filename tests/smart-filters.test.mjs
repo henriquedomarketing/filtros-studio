@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, SMART_FONTS} from '../smart-filters.js';
+import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, createTextTapTracker, SMART_FONTS} from '../smart-filters.js';
 const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../smart-filters.css',import.meta.url),'utf8');
 const template=(h=1920,layers=[smartLayer('Oferta')])=>({version:1,height:h,layers,fonts:[]});
@@ -95,4 +95,30 @@ test('permissões têm caixas fixas em coluna alinhada e cadastro unificado na b
  assert.match(src,/button\('Cadastrar filtro','smart-admin-new'\)/);
  assert.doesNotMatch(src,/button\('Enviar PNG','add-filter'\)/);
  assert.match(src,/id="smartPNG" type="file"/);
+});
+
+test('Dois cliques ou toques próximos no mesmo texto; arraste, distância e troca de camada não contam',()=>{
+  const tracker=createTextTapTracker(),touch={pointerType:'touch',clientX:100,clientY:100},mouse={...touch,pointerType:'mouse'};
+  assert.equal(tracker.tap('a',touch,100),false);
+  assert.equal(tracker.tap('a',{...touch,clientX:104},300),true);
+  assert.equal(tracker.tap('a',mouse,500),false);
+  assert.equal(tracker.tap('a',mouse,650),true);
+  assert.equal(tracker.tap('a',touch,900),false);
+  assert.equal(tracker.tap('b',touch,1000),false);
+  assert.equal(tracker.tap('b',{...touch,clientX:150},1100),false);
+  assert.equal(tracker.tap('b',{...touch,clientX:150},1700),false);
+  tracker.reset();assert.equal(tracker.tap('b',touch,1800),false);
+});
+test('Cliente: dois toques editam na arte, permissões continuam respeitadas',()=>{
+  const old=globalThis.document;globalThis.document={createElement:t=>new FakeElement(t),fonts:null};
+  try{
+    const stage=new FakeElement('stage'),model=template(1920,[smartLayer('Oferta'),smartLayer('Bloqueado',{canEdit:false})]);
+    const editor=createSmartLayerEditor(stage,model),root=stage.children[0],hit=root.children[1].children[0],locked=root.children[1].children[1],entry=root.children[3];
+    const tap=(target)=>{root.fire('pointerdown',{target,pointerType:'touch'});root.fire('pointerup',{target,pointerType:'touch'})};
+    tap(locked);tap(locked);assert.equal(entry.hidden,true);
+    tap(hit);assert.equal(entry.hidden,true);tap(hit);assert.equal(entry.hidden,false);
+    entry.value='Oferta alterada';entry.fire('input');editor.flush();
+    assert.equal(model.layers[0].text,'Oferta alterada');assert.equal(model.layers[1].text,'Bloqueado');
+    editor.destroy();
+  }finally{globalThis.document=old}
 });

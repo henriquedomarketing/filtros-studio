@@ -29,3 +29,7 @@
 .creative-layer-drop-before::before,.creative-layer-drop-after::after{content:'';position:absolute;left:0;right:0;height:3px;border-radius:3px;background:#315eff;z-index:1;pointer-events:none}
 .creative-layer-drop-before::before{top:-4px}
 .creative-layer-drop-after::after{bottom:-4px}
+
+/* Native inline editor: stays on top of the canvas, with no modal. */
+.creative-stage .creative-inline-text{position:absolute;z-index:4;box-sizing:border-box;resize:none;overflow:auto;border:2px solid #4d75f6;border-radius:4px;padding:3px 5px;background:#fffffffa;color:#172239;outline:1px solid #fff;touch-action:auto;user-select:text;-webkit-user-select:text;pointer-events:auto}
+.creative-stage .creative-inline-text[hidden]{display:none!important}
