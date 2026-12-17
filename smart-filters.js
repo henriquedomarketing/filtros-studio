@@ -68,6 +68,19 @@ export function drawSmartLayers(ctx,template,skipId=null){
       if((l.underline||l.strike)&&line){const width=ctx.measureText(line).width,left=x-(l.align==='center'?width/2:l.align==='right'?width:0),thickness=Math.max(1,l.size*.045);if(l.underline)ctx.fillRect(left,y+l.size*.94,width,thickness);if(l.strike)ctx.fillRect(left,y+l.size*.49,width,thickness);}
     });ctx.restore();}
 }
+// A second tap must be on the same text, near the first tap.
+export function createTextTapTracker(){
+  let last=null;
+  return {
+    reset(){last=null},
+    tap(id,event,at=Date.now()){
+      if(!id){last=null;return false}
+      const next={id,at,x:event.clientX,y:event.clientY,type:event.pointerType||'mouse'};
+      const twice=last&&last.id===id&&last.type===next.type&&at>=last.at&&at-last.at<=550&&Math.hypot(next.x-last.x,next.y-last.y)<=28;
+      last=twice?null:next;return !!twice;
+    }
+  };
+}
 export function createSmartLayerEditor(stage,template,{admin=false,original=template,onChange=()=>{},onSelect=()=>{}}={}){
   const model=template,origin=copy(original),root=document.createElement('div');root.className='fs-smart-layer-root';
   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=model.height;canvas.setAttribute('aria-hidden','true');canvas.className='fs-smart-text-canvas';root.append(canvas);
@@ -77,7 +90,8 @@ export function createSmartLayerEditor(stage,template,{admin=false,original=temp
   const restore=document.createElement('button');restore.type='button';restore.className='fs-smart-restore';restore.textContent='Restaurar';restore.hidden=admin;selection.append(restore);
   const leftWidth=document.createElement('button'),rightWidth=document.createElement('button');for(const [el,side,label] of [[leftWidth,'left','Ajustar margem esquerda da caixa de texto'],[rightWidth,'right','Ajustar margem direita da caixa de texto']]){el.type='button';el.className='fs-smart-width-handle fs-smart-width-'+side;el.setAttribute('aria-label',label);selection.append(el)}root.append(selection);
   const entry=document.createElement('textarea');entry.className='fs-smart-inline';entry.hidden=true;entry.maxLength=400;entry.setAttribute('aria-label','Editar texto diretamente na arte');root.append(entry);stage.append(root);
-  let selected=null,editing=null,disposed=false,gesture=null,lastTap={id:null,at:0},pointers=new Map(),targets=new Map();
+  let selected=null,editing=null,disposed=false,gesture=null,pointers=new Map(),targets=new Map();
+  const textTaps=createTextTapTracker();
   const eligible=l=>admin||l.canEdit||l.canMove||l.canResize;
   const permitted=(l,key)=>admin||l?.[key];
   const layer=()=>model.layers.find(l=>l.id===selected);
@@ -90,8 +104,8 @@ export function createSmartLayerEditor(stage,template,{admin=false,original=temp
     const l=layer();selection.hidden=!l||!!editing;if(l){const b=smartBounds(ctx,l),left=Math.max(0,l.x),right=Math.min(1080,l.x+l.width);place(selection,{...b,left,width:Math.max(20,right-left)});handle.hidden=leftWidth.hidden=rightWidth.hidden=!permitted(l,'canResize');restore.hidden=admin}
   }
   function changed(){onChange(model);paint();}
-  function select(id){if(editing&&editing!==id)finish();selected=id;onSelect(layer());paint();}
-  function edit(){const l=layer();if(!l||!permitted(l,'canEdit'))return;editing=l.id;const b=smartBounds(ctx,l);const scale=stage.clientWidth/1080;entry.hidden=false;entry.value=l.text;const style=smartFontStyle(l.font,l.weight);entry.style.fontFamily=style.family+',Arial';entry.style.fontWeight=style.weight;entry.style.fontStyle=l.italic?'italic':'normal';entry.style.textDecoration=[l.underline?'underline':'',l.strike?'line-through':''].filter(Boolean).join(' ')||'none';entry.style.textTransform=l.uppercase?'uppercase':'none';entry.style.fontSize=Math.max(16,l.size*scale)+'px';entry.style.textAlign=l.align;entry.style.color=l.color;entry.style.lineHeight=l.lineHeight;const editWidth=Math.max(120,Math.min(l.width,1080));place(entry,{left:limit(l.x,0,1080-editWidth,0),top:l.y,width:editWidth,height:Math.max(b.height+12,50/Math.max(scale,.01))});entry.focus({preventScroll:true});entry.select();paint();}
+  function select(id){if(id!==selected)textTaps.reset();if(editing&&editing!==id)finish();selected=id;onSelect(layer());paint();}
+  function edit(){const l=layer();if(!l||!permitted(l,'canEdit'))return;textTaps.reset();editing=l.id;const b=smartBounds(ctx,l);const scale=stage.clientWidth/1080;entry.hidden=false;entry.value=l.text;const style=smartFontStyle(l.font,l.weight);entry.style.fontFamily=style.family+',Arial';entry.style.fontWeight=style.weight;entry.style.fontStyle=l.italic?'italic':'normal';entry.style.textDecoration=[l.underline?'underline':'',l.strike?'line-through':''].filter(Boolean).join(' ')||'none';entry.style.textTransform=l.uppercase?'uppercase':'none';entry.style.fontSize=Math.max(16,l.size*scale)+'px';entry.style.textAlign=l.align;entry.style.color=l.color;entry.style.lineHeight=l.lineHeight;const editWidth=Math.max(120,Math.min(l.width,1080));place(entry,{left:limit(l.x,0,1080-editWidth,0),top:l.y,width:editWidth,height:Math.max(b.height+12,50/Math.max(scale,.01))});entry.focus({preventScroll:true});entry.select();paint();}
   function finish(){if(!editing)return;const l=model.layers.find(x=>x.id===editing);if(l)l.text=entry.value.normalize('NFC').slice(0,400);editing=null;entry.hidden=true;entry.blur();changed();onSelect(layer());}
   entry.addEventListener('input',()=>{const l=layer();if(!l)return;l.text=entry.value.normalize('NFC');const b=smartBounds(ctx,l);entry.style.height=Math.max(b.height/model.height*100,6)+'%';onChange(model)});
   entry.addEventListener('blur',finish);entry.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){e.preventDefault();finish()}});
@@ -100,8 +114,9 @@ export function createSmartLayerEditor(stage,template,{admin=false,original=temp
   restore.addEventListener('pointerdown',e=>e.stopPropagation());restore.onclick=e=>{e.stopPropagation();const originalLayer=origin.layers.find(l=>l.id===selected),i=model.layers.findIndex(l=>l.id===selected);if(i>=0&&originalLayer){model.layers[i]=copy(originalLayer);changed();onSelect(layer())}};
   function point(e){const r=stage.getBoundingClientRect();return {x:(e.clientX-r.left)*1080/r.width,y:(e.clientY-r.top)*model.height/r.height};}
   function rebase(){const l=layer();const pts=[...pointers.values()];if(!l||!pts.length)return;gesture.start=pts[0];gesture.x=l.x;gesture.y=l.y;gesture.size=l.size;gesture.width=l.width;gesture.boxLeft=Math.max(0,l.x);gesture.boxRight=Math.min(1080,l.x+l.width);gesture.mid=pts.length===2?{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}:pts[0];gesture.distance=pts.length===2?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y):1;}
-  root.addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-layer]');if(!t&&e.target!==handle&&e.target!==leftWidth&&e.target!==rightWidth&&!gesture)return;if(e.button>0)return;const id=t?.dataset.layer||selected;if(!gesture){finish();select(id);if(!layer())return;gesture={id,kind:e.target===handle?'resize':e.target===leftWidth?'width-left':e.target===rightWidth?'width-right':'move',moved:false};}if(pointers.size>=2)return;pointers.set(e.pointerId,point(e));if(pointers.size===2)gesture.moved=true;rebase();try{root.setPointerCapture(e.pointerId)}catch{}e.stopPropagation();e.preventDefault()});
-  root.addEventListener('pointermove',e=>{if(!gesture||!pointers.has(e.pointerId))return;e.stopPropagation();e.preventDefault();const l=layer();if(!l)return;const p=point(e);pointers.set(e.pointerId,p);const dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;if(Math.hypot(dx,dy)>9)gesture.moved=true;const pts=[...pointers.values()];
+  root.addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-layer]');if(!t&&e.target!==handle&&e.target!==leftWidth&&e.target!==rightWidth&&!gesture)return;if(e.button>0)return;const id=t?.dataset.layer||selected;if(!gesture){finish();select(id);if(!layer())return;gesture={id,tapX:e.clientX,tapY:e.clientY,kind:e.target===handle?'resize':e.target===leftWidth?'width-left':e.target===rightWidth?'width-right':'move',moved:false};}if(pointers.size>=2)return;pointers.set(e.pointerId,point(e));if(pointers.size===2)gesture.moved=true;rebase();try{root.setPointerCapture(e.pointerId)}catch{}e.stopPropagation();e.preventDefault()});
+  root.addEventListener('pointermove',e=>{if(!gesture||!pointers.has(e.pointerId))return;e.stopPropagation();e.preventDefault();const l=layer();if(!l)return;const p=point(e);pointers.set(e.pointerId,p);const dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;if(Math.hypot(e.clientX-gesture.tapX,e.clientY-gesture.tapY)>5)gesture.moved=true;const pts=[...pointers.values()];
+    if(pts.length===1&&!gesture.moved)return;
     if(pts.length===2){const mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};if(permitted(l,'canResize')){const f=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)/Math.max(1,gesture.distance);l.size=limit(Math.round(gesture.size*f),12,500,82);l.width=limit(Math.round(gesture.width*f),40,1080,900)}if(permitted(l,'canMove')){l.x=gesture.x+mid.x-gesture.mid.x;l.y=gesture.y+mid.y-gesture.mid.y}}
     else if(gesture.kind==='width-right'&&permitted(l,'canResize')){l.x=Math.min(1040,gesture.boxLeft);l.width=limit(gesture.boxRight-l.x+dx,40,1080-l.x,900)}
     else if(gesture.kind==='width-left'&&permitted(l,'canResize')){const right=Math.max(40,gesture.boxRight);l.x=limit(gesture.boxLeft+dx,0,right-40,0);l.width=right-l.x}
@@ -109,9 +124,15 @@ export function createSmartLayerEditor(stage,template,{admin=false,original=temp
     else if(gesture.moved&&permitted(l,'canMove')){l.x=gesture.x+dx;l.y=gesture.y+dy}
     const bounds=smartBounds(ctx,l);l.x+=Math.max(0,-bounds.left)-Math.max(0,bounds.left+bounds.width-1080);l.y=limit(l.y,0,Math.max(0,model.height-Math.min(model.height,bounds.height)),0);changed();onSelect(l);
   });
-  function end(e){if(!pointers.has(e.pointerId))return;e.stopPropagation();pointers.delete(e.pointerId);if(pointers.size){rebase();return}const g=gesture;gesture=null;if(e.type==='pointercancel'||!g||g.moved||g.kind!=='move'){lastTap={id:null,at:0};return}const now=Date.now();if(lastTap.id===selected&&now-lastTap.at<500){lastTap={id:null,at:0};edit()}else lastTap={id:selected,at:now};}
+  function end(e){
+    if(!pointers.has(e.pointerId))return;e.stopPropagation();pointers.delete(e.pointerId);
+    if(pointers.size){rebase();return}
+    const g=gesture;gesture=null;
+    if(e.type==='pointercancel'||!g||g.moved||g.kind!=='move'||Math.hypot(e.clientX-g.tapX,e.clientY-g.tapY)>5||!permitted(layer(),'canEdit')){textTaps.reset();return}
+    if(textTaps.tap(g.id,e))edit();
+  }
   root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);root.addEventListener('click',e=>e.stopPropagation());
-  function clearSelection(e){if(!root.contains(e.target)){finish();select(null)}}stage.addEventListener('pointerdown',clearSelection);
+  function clearSelection(e){if(!root.contains(e.target)){textTaps.reset();finish();select(null)}}stage.addEventListener('pointerdown',clearSelection);
   function refresh(){paint();loadSmartFonts(model).then(()=>paint()).catch(()=>paint());}
   refresh();
   return {model,selected:()=>selected,select,edit,flush:finish,refresh,destroy(){finish();disposed=true;stage.removeEventListener('pointerdown',clearSelection);root.remove();},reset(){finish();model.layers=copy(origin.layers);selected=null;changed();onSelect(null)}};
