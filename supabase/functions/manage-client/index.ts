@@ -71,6 +71,10 @@ Deno.serve(async (req: Request) => {
         .select("id,name,category,design").eq("published", true).order("created_at");
       if (masterError) return json({ error: "Não foi possível consultar os modelos mestres. Nenhuma empresa foi criada." }, 503);
       creativeMasters = masterRows || [];
+      // Validate the size before creating an account. The persisted snapshot
+      // has a 10 MB budget, including the database JSON representation.
+      if (new TextEncoder().encode(JSON.stringify(creativeMasters)).length > 9500000)
+        return json({ error: "Biblioteca de modelos muito grande. Reduza o tamanho das imagens ou deixe alguns modelos como rascunho. Nenhuma empresa foi criada." }, 400);
     }
     const { data: createdCompany, error: companyError } = await adminApi.from("companies").insert({
       name, login_username: username, contact_email: null, phone: safeText(body.phone, 50),
