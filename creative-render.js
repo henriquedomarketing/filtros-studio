@@ -1,4 +1,4 @@
-import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage} from './creative-core.js';
+import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments} from './creative-core.js';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;
@@ -6,6 +6,26 @@ function fill(ctx,l){
   const a=f.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),r=(Math.abs(l.w*dx)+Math.abs(l.h*dy))/2;
   const g=f.kind==='radial'?ctx.createRadialGradient(l.w/2,l.h/2,0,l.w/2,l.h/2,Math.max(l.w,l.h)/2):ctx.createLinearGradient(l.w/2-dx*r,l.h/2-dy*r,l.w/2+dx*r,l.h/2+dy*r);
   for(const p of [...s].sort((a,b)=>a.offset-b.offset))g.addColorStop(clamp(p.offset,0,1),rgba(p));return g;
+}
+function traceRoundedBox(ctx,x,y,w,h,l){
+  const [tl,tr,br,bl]=effectiveCornerRadii(l,w,h);
+  ctx.moveTo(x+tl,y);
+  ctx.lineTo(x+w-tr,y);if(tr)ctx.arcTo(x+w,y,x+w,y+tr,tr);else ctx.lineTo(x+w,y);
+  ctx.lineTo(x+w,y+h-br);if(br)ctx.arcTo(x+w,y+h,x+w-br,y+h,br);else ctx.lineTo(x+w,y+h);
+  ctx.lineTo(x+bl,y+h);if(bl)ctx.arcTo(x,y+h,x,y+h-bl,bl);else ctx.lineTo(x,y+h);
+  ctx.lineTo(x,y+tl);if(tl)ctx.arcTo(x,y,x+tl,y,tl);else ctx.lineTo(x,y);
+  ctx.closePath();
+}
+function traceRoundedPath(ctx,points,l){
+  const segments=roundedPathSegments(points,l.w,l.h,l.radius);
+  if(!segments.length)return;
+  const start=segments[0].curve[0];ctx.moveTo(start.x,start.y);
+  for(let i=0;i<segments.length;i++){
+    const {curve,corner,roundedEnd}=segments[i],a=curve[1],b=curve[2],p=curve[3];
+    ctx.bezierCurveTo(a.x,a.y,b.x,b.y,p.x,p.y);
+    if(roundedEnd){const next=segments[(i+1)%segments.length].curve[0];ctx.quadraticCurveTo(corner.x,corner.y,next.x,next.y)}
+  }
+  ctx.closePath();
 }
 const embeddedImages=new Map(), renderVersions=new WeakMap();
 function cachedImage(src){
@@ -27,11 +47,11 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
     if(l.hidden||l.type==='text')continue;
     ctx.save();ctx.translate(l.x+l.w/2,l.y+l.h/2);ctx.rotate(l.rotation*Math.PI/180);ctx.translate(-l.w/2,-l.h/2);ctx.globalAlpha=l.opacity;
     if(l.type!=='image'&&l.type!=='logo')ctx.fillStyle=fill(ctx,l);ctx.beginPath();
-    if(l.type==='rect'){ctx.roundRect(0,0,l.w,l.h,Math.min(l.radius,l.w/2,l.h/2));ctx.fill()}
+    if(l.type==='rect'){traceRoundedBox(ctx,0,0,l.w,l.h,l);ctx.fill()}
     else if(l.type==='ellipse'){ctx.ellipse(l.w/2,l.h/2,l.w/2,l.h/2,0,0,Math.PI*2);ctx.fill()}
-    else if(l.type==='triangle'){ctx.moveTo(l.w/2,0);ctx.lineTo(l.w,l.h);ctx.lineTo(0,l.h);ctx.closePath();ctx.fill()}
-    else if(l.type==='path'&&l.points.length){const pts=l.points;ctx.moveTo(pts[0].x*l.w,pts[0].y*l.h);for(let i=1;i<=pts.length;i++){const p=pts[i%pts.length],prev=pts[i-1];ctx.bezierCurveTo((prev.x+prev.dx)*l.w,(prev.y+prev.dy)*l.h,(p.x-p.dx)*l.w,(p.y-p.dy)*l.h,p.x*l.w,p.y*l.h)}ctx.closePath();ctx.fill()}
-    else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
+    else if(l.type==='triangle'){traceRoundedPath(ctx,[{x:.5,y:0},{x:1,y:1},{x:0,y:1}],l);ctx.fill()}
+    else if(l.type==='path'&&l.points.length){traceRoundedPath(ctx,l.points,l);ctx.fill()}
+    else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
     else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){ctx.strokeStyle='#8290ad';ctx.lineWidth=4;ctx.setLineDash([12,10]);ctx.strokeRect(0,0,l.w,l.h);ctx.fillStyle='#8290ad';ctx.font='32px Arial';ctx.textAlign='center';ctx.fillText('LOGO',l.w/2,l.h/2)}}
     ctx.restore();
   }
