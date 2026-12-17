@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign} from '../creative-core.js';
+import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer} from '../creative-core.js';
 const company={name:'Loja A',phone:'44 0000-0000',creative_profile:{primary:'#ff0000',secondary:'#000000',neutral:'#ffffff',instagram:'@lojaa'}};
 test('Só troca cores explicitamente vinculadas, inclusive cada ponto do degradê',()=>{
   const d=blankDesign(1350),shape=makeLayer('rect',1350);shape.fill.kind='linear';shape.fill.angle=67;shape.fill.stops[0].role='primary';shape.fill.stops[0].alpha=.3;shape.fill.stops[1].color='#aabbcc';d.layers.push(shape);
@@ -107,4 +107,25 @@ test('Canvas recorta imagens e aplica o contorno também aos degradês',async()=
     photo.cornerRadii=[0,0,0,0];calls.length=0;paintCreative(canvas,d,{includeText:false});
     assert.ok(!calls.some(c=>c[0]==='clip'));assert.ok(calls.some(c=>c[0]==='drawImage'));
   }finally{if(oldImage===undefined)delete globalThis.Image;else globalThis.Image=oldImage}
+});
+
+test('Arrastar camadas: a lista invertida controla sobreposição e conserva o histórico',()=>{
+  const shape=makeLayer('rect'),image=makeLayer('image'),logo=makeLayer('logo');
+  const doc=[shape,image,logo];
+  const front=reorderCreativeLayer(doc,shape.id,logo.id,'before');
+  assert.deepEqual(front,[image,logo,shape]);
+  assert.deepEqual(doc,[shape,image,logo]);
+  assert.deepEqual(reorderCreativeLayer(front,shape.id,image.id,'after'),doc);
+  assert.strictEqual(reorderCreativeLayer(doc,image.id,logo.id,'after'),doc);
+  assert.strictEqual(reorderCreativeLayer(doc,image.id,image.id,'before'),doc);
+  assert.strictEqual(reorderCreativeLayer(doc,image.id,'inexistente','after'),doc);
+});
+test('Arrastar entre grupos mantém textos editáveis sobre o PNG e reordena dentro de cada grupo',()=>{
+  const rect=makeLayer('rect'),image=makeLayer('image'),a=makeLayer('text'),b=makeLayer('text');
+  const doc=[rect,image,a,b];
+  const next=reorderCreativeLayer(doc,rect.id,b.id,'before');
+  assert.deepEqual(next,[image,rect,a,b]);
+  assert.deepEqual(reorderCreativeLayer(next,b.id,image.id,'after'),[image,rect,b,a]);
+  assert.deepEqual(reorderCreativeLayer(doc,a.id,b.id,'before'),[rect,image,b,a]);
+  assert.strictEqual(reorderCreativeLayer(doc,image.id,b.id,'before'),doc);
 });
