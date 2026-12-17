@@ -44,3 +44,21 @@ test('Migração aditiva sem backfill, biblioteca inacessível para clientes e c
   assert.match(edge,/if \(creativeProfile && creativeMasters.length\)/);
   assert.match(edge,/company_id: createdCompany.id, masters: creativeMasters/);
 });
+test('Rotação mantém o centro da forma e a seleção acompanha o ângulo',async()=>{
+  const {hitLayer,rotateVector}=await import('../creative-core.js');
+  const l=Object.assign(makeLayer('rect'),{x:10,y:20,w:200,h:40,rotation:90});
+  assert.ok(hitLayer(l,{x:110,y:125}));
+  assert.ok(!hitLayer(l,{x:200,y:40}));
+  const v=rotateVector(100,0,90);
+  assert.ok(Math.abs(v.x)<1e-8);assert.equal(v.y,100);
+});
+test('Imagens incorporadas permanecem fixas e validadas na cópia',async()=>{
+  const {isEmbeddedImage,designBytes,MAX_DESIGN_BYTES}=await import('../creative-core.js');
+  const d=blankDesign(),l=makeLayer('image');
+  l.src='data:image/png;base64,aGVsbG8=';d.layers.push(l);
+  assert.equal(assertDesign(d),d);assert.equal(resolveDesign(d,company).layers[0].src,l.src);
+  assert.ok(!isEmbeddedImage('https://example.com/img.png'));
+  l.src='data:image/svg+xml;base64,aGVsbG8=';assert.throws(()=>assertDesign(d),/Imagem incorporada inválida/);
+  l.src='data:image/png;base64,'+'A'.repeat(MAX_DESIGN_BYTES);
+  assert.ok(designBytes(d)>MAX_DESIGN_BYTES);assert.throws(()=>assertDesign(d),/Modelo muito grande/);
+});
