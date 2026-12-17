@@ -1,6 +1,6 @@
 import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,resizeCreativeTextWidth} from './creative-core.js';
 import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
-import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker} from './smart-filters.js';
+import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js';
 import {editableLayers} from './creative-core.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,6 +14,13 @@ const defaultCompany={name:'Empresa exemplo',phone:'(44) 99999-0000',creative_pr
 let copiedLayer=null,keyboardController=null;
 const clipboardType='application/x-filtros-studio-layer';
 const clipboardPrefix='Filtros Studio · Camada: ';
+const SHADOW_PRESETS={
+  soft:{color:'#000000',opacity:.46,blur:18,distance:8,angle:90},
+  deep:{color:'#000000',opacity:.82,blur:28,distance:26,angle:45},
+  hard:{color:'#000000',opacity:.85,blur:0,distance:14,angle:45},
+  glow:{color:'#58a9ff',opacity:.95,blur:35,distance:0,angle:90}
+};
+
 export function mountCreativeEditor(root,{initial=null,company=null,logo=null,save,back,notify=()=>{}}={}){
   let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false,inlineEdit=null;
   const isCopy=!!company;
@@ -131,6 +138,11 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       p+=s.map((s,i)=>'<div class="creative-stop"><div class="creative-two">'+field('stop.'+i+'.color','Cor',s.color,'color')+(l.type!=='text'?field('stop.'+i+'.alpha','Opacidade',Math.round(s.alpha*100),'range','min="0" max="100"'):'')+'</div>'+(!isCopy?select('stop.'+i+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),s.role):'')+(l.fill.kind!=='solid'&&l.type!=='text'?field('stop.'+i+'.offset','Posição %',Math.round(s.offset*100),'number','min="0" max="100"')+(l.fill.stops.length>2?btn('stop-remove-'+i,'Remover ponto'):''):'')+'</div>').join('');
       if(l.fill.kind!=='solid'&&l.type!=='text'&&l.fill.stops.length<8)p+=btn('stop-add','＋ Ponto de cor');
     }
+    if(l.type==='text'){
+      const shadow=normalizeTextShadow(l.shadowSettings);
+      p+='<hr><h3>Sombra do texto</h3><label class="creative-check creative-shadow-toggle"><input type="checkbox" data-prop="shadow" '+(l.shadow===true?'checked':'')+'> Ativar sombra</label><div class="creative-shadow-presets creative-two">'+btn('shadow-soft','Suave')+btn('shadow-deep','Profunda')+btn('shadow-hard','Dura')+btn('shadow-glow','Brilho')+'</div>';
+      if(l.shadow===true)p+='<div class="creative-shadow-controls">'+field('shadow.color','Cor da sombra',shadow.color,'color')+field('shadow.opacity','Intensidade',Math.round(shadow.opacity*100),'range','min="0" max="100" step="1"')+field('shadow.blur','Desfoque',shadow.blur,'range','min="0" max="120" step="1"')+field('shadow.distance','Distância',shadow.distance,'range','min="0" max="160" step="1"')+field('shadow.angle','Direção',shadow.angle,'range','min="0" max="360" step="1"')+'</div>';
+    }
     if(l.type==='image')p+='<p class="muted">Imagem fixa do modelo, com proporção e transparência preservadas.</p>';
     if(l.type==='logo')p+='<p class="muted">Logo centralizada, sem corte nem distorção dentro da área reservada.</p>';
     p+='<hr><h3>Ordem</h3><div class="creative-two">'+btn('up','↑ Subir')+btn('down','↓ Descer')+'</div><p class="muted">Textos editáveis ficam acima das imagens e formas.</p>';
@@ -176,13 +188,19 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       if(act==='duplicate'){if(doc.layers.length>=100||designBytes(doc)+designBytes(l)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');snapshot();let n=copy(l);n.id=crypto.randomUUID();n.x+=30;n.y+=30;doc.layers.splice(doc.layers.indexOf(l)+1,0,n);selected=n.id;render();return}
       if(act==='delete'){if(l.locked)throw Error('Desbloqueie a camada para excluí-la.');snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();return}
       if(act==='up'||act==='down'){let i=doc.layers.indexOf(l),j=i+(act==='up'?1:-1),other=doc.layers[j];if(other&&((other.type==='text')===(l.type==='text'))){snapshot();[doc.layers[i],doc.layers[j]]=[other,l];render()}return}
+      if(act.startsWith('shadow-')&&l.type==='text'){
+        const preset=SHADOW_PRESETS[act.slice(7)];if(!preset)return;
+        snapshot();l.shadow=true;l.shadowSettings=normalizeTextShadow(preset);render();return
+      }
       if(act==='stop-add'){snapshot();l.fill.stops.push({color:'#ffffff',role:'fixed',alpha:1,offset:.5});render();return}
       if(act.startsWith('stop-remove-')){snapshot();l.fill.stops.splice(Number(act.split('-').pop()),1);render()}
     }catch(error){notify(error.message||String(error))}
   });
   function applyProperty(el,l){
-    const k=el.dataset.prop;let v=['number','range'].includes(el.type)?Number(el.value):el.value;
-    if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
+    const k=el.dataset.prop;let v=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?Number(el.value):el.value;
+    if(k==='shadow'&&l.type==='text'){l.shadow=v===true;if(l.shadow)l.shadowSettings=normalizeTextShadow(l.shadowSettings)}
+    else if(k.startsWith('shadow.')&&l.type==='text'){const key=k.slice(7);l.shadowSettings=normalizeTextShadow({...normalizeTextShadow(l.shadowSettings),[key]:key==='opacity'?v/100:v})}
+    else if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
     else if(k.startsWith('corner.')){const radii=effectiveCornerRadii(l);radii[Number(k.split('.')[1])]=clamp(v,0,cornerRadiusLimit(l.w,l.h));l.cornerRadii=radii}
     else if(k.startsWith('fill.')){l.fill[k.split('.')[1]]=v}
     else{if(k==='opacity')v=clamp(v/100,0,1);if(k==='w'||k==='h')v=k==='w'&&l.type==='text'?clamp(v,40,1080):clamp(v,10,3840);if(k==='size')v=clamp(v,12,500);if(k==='radius'){v=clamp(v,0,cornerRadiusLimit(l.w,l.h));if(Array.isArray(l.cornerRadii))l.cornerRadii=[v,v,v,v]}l[k]=v}
@@ -206,7 +224,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     const b=smartBounds(canvas.getContext('2d'),smart),scale=Math.max(.01,stage.getBoundingClientRect().width/1080);
     const width=Math.min(1080,Math.max(l.w,120/scale)),height=Math.min(doc.height,Math.max(b.height+12/scale,44/scale));
     const font=smartFontStyle(l.font,l.weight);
-    Object.assign(entry.style,{left:clamp(l.x,0,1080-width)/1080*100+'%',top:clamp(l.y,0,doc.height-height)/doc.height*100+'%',width:width/1080*100+'%',height:height/doc.height*100+'%',fontFamily:font.family+', Arial, sans-serif',fontWeight:font.weight,fontSize:Math.max(16,l.size*scale)+'px',textAlign:l.align,lineHeight:1.15});
+    Object.assign(entry.style,{left:clamp(l.x,0,1080-width)/1080*100+'%',top:clamp(l.y,0,doc.height-height)/doc.height*100+'%',width:width/1080*100+'%',height:height/doc.height*100+'%',fontFamily:font.family+', Arial, sans-serif',fontWeight:font.weight,fontSize:Math.max(16,l.size*scale)+'px',textAlign:l.align,lineHeight:1.15,textShadow:textShadowCss(l,scale)});
   }
   function openInline(){
     const l=current();if(!l||l.type!=='text'||l.locked||l.hidden||preview||pen||saving)return;
