@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, createTextTapTracker, SMART_FONTS} from '../smart-filters.js';
+import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, createTextTapTracker, normalizeTextShadow, textShadowGeometry, textShadowCss, SMART_FONTS} from '../smart-filters.js';
 const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../smart-filters.css',import.meta.url),'utf8');
 const template=(h=1920,layers=[smartLayer('Oferta')])=>({version:1,height:h,layers,fonts:[]});
@@ -121,4 +121,25 @@ test('Cliente: dois toques editam na arte, permissões continuam respeitadas',()
     assert.equal(model.layers[0].text,'Oferta alterada');assert.equal(model.layers[1].text,'Bloqueado');
     editor.destroy();
   }finally{globalThis.document=old}
+});
+
+test('Sombra preserva efeitos antigos e limita cor, intensidade, desfoque, distância e direção',()=>{
+  assert.deepEqual(normalizeTextShadow(),{color:'#000000',opacity:.6,blur:8,distance:4,angle:90});
+  assert.deepEqual(normalizeTextShadow({color:'url(invalid)',opacity:2,blur:1000,distance:-8,angle:999}),{color:'#000000',opacity:1,blur:120,distance:0,angle:360});
+  const s=textShadowGeometry({color:'#ff00aa',opacity:.42,blur:20,distance:30,angle:270});
+  assert.equal(s.x,0);assert.equal(s.y,-30);assert.equal(s.rgba,'rgba(255,0,170,0.42)');
+  assert.equal(textShadowCss({shadow:true,shadowSettings:s},.5),'0px -15px 10px rgba(255,0,170,0.42)');
+  assert.equal(textShadowCss({shadow:false,shadowSettings:s}),'none');
+  const old=normalizeSmartTemplate(template(1920,[smartLayer('Legado',{shadow:true})]));
+  const ctx=mockCtx(),calls=[];ctx.fillText=function(){calls.push([this.shadowColor,this.shadowBlur,this.shadowOffsetX,this.shadowOffsetY])};
+  drawSmartLayers(ctx,old);
+  assert.deepEqual(calls,[['rgba(0,0,0,0.6)',8,0,4]]);
+});
+test('Configuração de sombra permanece depois de normalizar e clonar o template do cliente',()=>{
+  const settings={color:'#fa3456',opacity:.8,blur:0,distance:22,angle:45};
+  const original=template(1920,[smartLayer('Oferta',{shadow:true,shadowSettings:settings})]);
+  const model=cloneSmartTemplate(original,1350);
+  assert.deepEqual(model.layers[0].shadowSettings,settings);
+  model.layers[0].shadowSettings.blur=40;
+  assert.equal(original.layers[0].shadowSettings.blur,0);
 });

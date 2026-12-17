@@ -14,6 +14,22 @@ export function smartFontDefaultWeight(name){return String(catalogByName.get(nam
 const copy=o=>o==null?null:JSON.parse(JSON.stringify(o));
 const limit=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;
 const hex=(v,fallback)=>/^#[a-f0-9]{6}$/i.test(v||'')?v:fallback;
+// All distances are in document pixels (1080px wide), not screen pixels.
+export function normalizeTextShadow(value){
+  const s=value&&typeof value==='object'?value:{};
+  return {color:hex(s.color,'#000000'),opacity:limit(s.opacity,0,1,.6),blur:limit(s.blur,0,120,8),distance:limit(s.distance,0,160,4),angle:limit(s.angle,0,360,90)};
+}
+export function textShadowGeometry(value){
+  const s=normalizeTextShadow(value),rad=s.angle*Math.PI/180;
+  const offset=n=>Math.round(n*100)/100||0;
+  const rgb=[1,3,5].map(i=>parseInt(s.color.slice(i,i+2),16));
+  return {...s,x:offset(Math.cos(rad)*s.distance),y:offset(Math.sin(rad)*s.distance),rgba:'rgba('+rgb.join(',')+','+s.opacity+')'};
+}
+export function textShadowCss(layer,scale=1){
+  if(layer?.shadow!==true)return 'none';
+  const s=textShadowGeometry(layer.shadowSettings);
+  return s.x*scale+'px '+s.y*scale+'px '+s.blur*scale+'px '+s.rgba;
+}
 const fontData=/^data:(?:application\/(?:octet-stream|font-woff|x-font-ttf|x-font-opentype)|font\/(?:ttf|otf|woff2?));base64,[A-Za-z0-9+/=]+$/;
 export function smartLayer(text='Novo texto',props={}){
   return {id:crypto.randomUUID(),text,x:90,y:100,width:900,size:82,font:'Montserrat',weight:'700',color:'#ffffff',align:'center',lineHeight:1.15,stroke:0,strokeColor:'#000000',shadow:false,italic:false,underline:false,strike:false,uppercase:false,canEdit:true,canMove:true,canResize:true,...props};
@@ -24,7 +40,7 @@ export function normalizeSmartTemplate(value,height){
   const allowed=[...SMART_FONTS,...fonts.map(f=>f.id)],h=height||value.height,ids=new Set();
   const layers=value.layers.slice(0,30).filter(l=>l&&typeof l.id==='string'&&!ids.has(l.id)&&ids.add(l.id)).map(l=>{
     const width=limit(l.width,40,1080,900);
-    return {id:l.id.slice(0,80),text:String(l.text||'').normalize('NFC').slice(0,400),x:limit(l.x,-width,1080,90),y:limit(Number(l.y)*h/value.height,0,h-12,100),width,size:limit(l.size,12,500,82),font:allowed.includes(l.font)?l.font:'Montserrat',weight:['100','200','300','400','500','600','700','800','900'].includes(String(l.weight))?String(l.weight):'700',color:hex(l.color,'#ffffff'),align:['left','center','right'].includes(l.align)?l.align:'center',lineHeight:limit(l.lineHeight,.85,2,1.15),stroke:limit(l.stroke,0,18,0),strokeColor:hex(l.strokeColor,'#000000'),shadow:l.shadow===true,italic:l.italic===true,underline:l.underline===true,strike:l.strike===true,uppercase:l.uppercase===true,canEdit:l.canEdit===true,canMove:l.canMove===true,canResize:l.canResize===true};
+    return {id:l.id.slice(0,80),text:String(l.text||'').normalize('NFC').slice(0,400),x:limit(l.x,-width,1080,90),y:limit(Number(l.y)*h/value.height,0,h-12,100),width,size:limit(l.size,12,500,82),font:allowed.includes(l.font)?l.font:'Montserrat',weight:['100','200','300','400','500','600','700','800','900'].includes(String(l.weight))?String(l.weight):'700',color:hex(l.color,'#ffffff'),align:['left','center','right'].includes(l.align)?l.align:'center',lineHeight:limit(l.lineHeight,.85,2,1.15),stroke:limit(l.stroke,0,18,0),strokeColor:hex(l.strokeColor,'#000000'),shadow:l.shadow===true,...(l.shadowSettings&&typeof l.shadowSettings==='object'?{shadowSettings:normalizeTextShadow(l.shadowSettings)}:{}),italic:l.italic===true,underline:l.underline===true,strike:l.strike===true,uppercase:l.uppercase===true,canEdit:l.canEdit===true,canMove:l.canMove===true,canResize:l.canResize===true};
   });
   return {version:1,height:h,layers,fonts};
 }
@@ -64,7 +80,8 @@ export function smartBounds(ctx,l){const lines=wrapSmartText(ctx,l),width=Math.m
 export function drawSmartLayers(ctx,template,skipId=null){
   if(!template)return;
   for(const l of template.layers){if(l.id===skipId||!l.text)continue;ctx.save();ctx.font=fontString(l);const b=smartBounds(ctx,l);ctx.textBaseline='top';ctx.textAlign=l.align;ctx.fillStyle=l.color;ctx.lineJoin='round';const x=l.x+(l.align==='center'?l.width/2:l.align==='right'?l.width:0);
-    b.lines.forEach((line,i)=>{const y=l.y+i*l.size*l.lineHeight;if(l.shadow){ctx.shadowColor='#0009';ctx.shadowBlur=8;ctx.shadowOffsetY=4}if(l.stroke){ctx.lineWidth=l.stroke;ctx.strokeStyle=l.strokeColor;ctx.strokeText(line,x,y)}ctx.fillText(line,x,y);
+    if(l.shadow===true){const s=textShadowGeometry(l.shadowSettings);ctx.shadowColor=s.rgba;ctx.shadowBlur=s.blur;ctx.shadowOffsetX=s.x;ctx.shadowOffsetY=s.y}
+    b.lines.forEach((line,i)=>{const y=l.y+i*l.size*l.lineHeight;if(l.stroke){ctx.lineWidth=l.stroke;ctx.strokeStyle=l.strokeColor;ctx.strokeText(line,x,y)}ctx.fillText(line,x,y);
       if((l.underline||l.strike)&&line){const width=ctx.measureText(line).width,left=x-(l.align==='center'?width/2:l.align==='right'?width:0),thickness=Math.max(1,l.size*.045);if(l.underline)ctx.fillRect(left,y+l.size*.94,width,thickness);if(l.strike)ctx.fillRect(left,y+l.size*.49,width,thickness);}
     });ctx.restore();}
 }
@@ -105,7 +122,7 @@ export function createSmartLayerEditor(stage,template,{admin=false,original=temp
   }
   function changed(){onChange(model);paint();}
   function select(id){if(id!==selected)textTaps.reset();if(editing&&editing!==id)finish();selected=id;onSelect(layer());paint();}
-  function edit(){const l=layer();if(!l||!permitted(l,'canEdit'))return;textTaps.reset();editing=l.id;const b=smartBounds(ctx,l);const scale=stage.clientWidth/1080;entry.hidden=false;entry.value=l.text;const style=smartFontStyle(l.font,l.weight);entry.style.fontFamily=style.family+',Arial';entry.style.fontWeight=style.weight;entry.style.fontStyle=l.italic?'italic':'normal';entry.style.textDecoration=[l.underline?'underline':'',l.strike?'line-through':''].filter(Boolean).join(' ')||'none';entry.style.textTransform=l.uppercase?'uppercase':'none';entry.style.fontSize=Math.max(16,l.size*scale)+'px';entry.style.textAlign=l.align;entry.style.color=l.color;entry.style.lineHeight=l.lineHeight;const editWidth=Math.max(120,Math.min(l.width,1080));place(entry,{left:limit(l.x,0,1080-editWidth,0),top:l.y,width:editWidth,height:Math.max(b.height+12,50/Math.max(scale,.01))});entry.focus({preventScroll:true});entry.select();paint();}
+  function edit(){const l=layer();if(!l||!permitted(l,'canEdit'))return;textTaps.reset();editing=l.id;const b=smartBounds(ctx,l);const scale=stage.clientWidth/1080;entry.hidden=false;entry.value=l.text;const style=smartFontStyle(l.font,l.weight);entry.style.fontFamily=style.family+',Arial';entry.style.fontWeight=style.weight;entry.style.fontStyle=l.italic?'italic':'normal';entry.style.textDecoration=[l.underline?'underline':'',l.strike?'line-through':''].filter(Boolean).join(' ')||'none';entry.style.textTransform=l.uppercase?'uppercase':'none';entry.style.fontSize=Math.max(16,l.size*scale)+'px';entry.style.textAlign=l.align;entry.style.color=l.color;entry.style.lineHeight=l.lineHeight;entry.style.textShadow=textShadowCss(l,scale);const editWidth=Math.max(120,Math.min(l.width,1080));place(entry,{left:limit(l.x,0,1080-editWidth,0),top:l.y,width:editWidth,height:Math.max(b.height+12,50/Math.max(scale,.01))});entry.focus({preventScroll:true});entry.select();paint();}
   function finish(){if(!editing)return;const l=model.layers.find(x=>x.id===editing);if(l)l.text=entry.value.normalize('NFC').slice(0,400);editing=null;entry.hidden=true;entry.blur();changed();onSelect(layer());}
   entry.addEventListener('input',()=>{const l=layer();if(!l)return;l.text=entry.value.normalize('NFC');const b=smartBounds(ctx,l);entry.style.height=Math.max(b.height/model.height*100,6)+'%';onChange(model)});
   entry.addEventListener('blur',finish);entry.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){e.preventDefault();finish()}});

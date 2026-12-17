@@ -86,7 +86,7 @@ export function reorderCreativeLayer(layers,id,targetId,placement='before'){
   return ordered.reverse();
 }
 export function editableLayers(design){
-  return design.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>({id:l.id,text:l.text,x:l.x,y:l.y,width:l.w,size:l.size,font:l.font,weight:l.weight,color:l.fill.stops[0].color,align:l.align,lineHeight:1.15,stroke:0,strokeColor:'#000000',shadow:false,italic:false,underline:false,strike:false,uppercase:false,canEdit:true,canMove:true,canResize:true}));
+  return design.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>({id:l.id,text:l.text,x:l.x,y:l.y,width:l.w,size:l.size,font:l.font,weight:l.weight,color:l.fill.stops[0].color,align:l.align,lineHeight:1.15,stroke:0,strokeColor:'#000000',shadow:l.shadow===true,...(l.shadowSettings&&typeof l.shadowSettings==='object'?{shadowSettings:copy(l.shadowSettings)}:{}),italic:false,underline:false,strike:false,uppercase:false,canEdit:true,canMove:true,canResize:true}));
 }
 export const MAX_DESIGN_BYTES=475000;
 export const designBytes=d=>new TextEncoder().encode(JSON.stringify(d)).length;

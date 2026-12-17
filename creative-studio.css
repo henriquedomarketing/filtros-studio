@@ -40,3 +40,9 @@
 .creative-stage #creativeSelection [data-text-width]::after{content:'';position:absolute;top:2px;bottom:2px;left:6px;right:6px;border:1.5px solid #fff;border-radius:5px;background:#001893;box-shadow:0 0 0 1px #4d75f6;pointer-events:none}
 .creative-stage #creativeSelection [data-resize]{z-index:1}
 @media(pointer:coarse){.creative-stage #creativeSelection [data-text-width]{width:28px;height:30px;left:-14px}.creative-stage #creativeSelection [data-text-width="right"]{left:auto;right:-14px}.creative-stage #creativeSelection [data-text-width]::after{left:10px;right:10px;top:4px;bottom:4px}}
+
+/* Shadow presets and live sliders are shown only when editing a text layer. */
+.creative-shadow-toggle{margin:6px 0 10px}
+.creative-shadow-toggle input{accent-color:#001893;width:16px;height:16px;flex:none}
+.creative-shadow-presets{margin-bottom:10px}
+.creative-shadow-controls{border:1px solid #e3e9f3;border-radius:10px;padding:4px 10px 8px;background:#fafbff}
