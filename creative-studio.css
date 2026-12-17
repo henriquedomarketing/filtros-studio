@@ -17,3 +17,15 @@
 .creative-stage #creativeSelection [data-rotate]::after{content:'';position:absolute;top:23px;left:50%;height:7px;width:1px;background:#4d75f6}
 @media(min-width:901px){.creative-grid>.creative-side:last-child{grid-column:auto;max-height:76vh}}
 @media(max-width:900px) and (min-width:701px){.creative-grid{grid-template-columns:minmax(130px,170px) minmax(190px,1fr)}.creative-grid>.creative-side:last-child{grid-column:1/-1;max-height:none}}
+
+/* Reordering: leave visibility/lock buttons independent of the drag surface. */
+.creative-layer-hint{font-size:11px;color:#647ca1;margin:0 0 6px}
+.creative-layer{position:relative}
+.creative-layer button[data-layer]{display:flex;flex-direction:row;align-items:center;gap:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.creative-layer button[data-layer]:active,.creative-layer-reordering,.creative-layer-reordering button[data-layer]{cursor:grabbing}
+.creative-layer .creative-layer-grip{flex:none;font-size:16px;line-height:1;color:#7485a5}
+.creative-layer .creative-layer-copy{display:flex!important;flex:1;min-width:0;flex-direction:column;gap:3px}
+.creative-layer-dragging{opacity:.45}
+.creative-layer-drop-before::before,.creative-layer-drop-after::after{content:'';position:absolute;left:0;right:0;height:3px;border-radius:3px;background:#315eff;z-index:1;pointer-events:none}
+.creative-layer-drop-before::before{top:-4px}
+.creative-layer-drop-after::after{bottom:-4px}
