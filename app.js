@@ -1,6 +1,6 @@
 import { mountCreativeEditor } from './creative-editor.js';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
-import { normalizedLogo, readCreativeImage, paintCreative } from './creative-render.js';
+import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js';
 import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy } from './creative-storage.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
@@ -3427,6 +3427,14 @@ function mountCreativePage(){
       if(app.images.has(d.filter.id)){URL.revokeObjectURL(app.images.get(d.filter.id));app.images.delete(d.filter.id)}
       clearSmartThumb(d.filter.id);app.creativeDraft=null;app.creativeEditor=null;app.page='filters';await loadData();
     }else{
+      // Prevent an unusable published master from blocking the next onboarding.
+      if(data.published){
+        await prepareCreativeImages(data.design);
+        const canvas=document.createElement('canvas');
+        paintCreative(canvas,data.design,{includeText:false,placeholder:true});
+        try{await validatePNG(new File([await canvasPNG(canvas)],'modelo.png',{type:'image/png'}));}
+        catch(error){throw Error('Este modelo não pode ser publicado: '+errorMessage(error)+' Ajuste a base da arte ou salve como rascunho.')}
+      }
       d.record=await saveCreativeMaster(api,d.record,data);d.initial=d.record;
     }
   }});
@@ -3819,7 +3827,7 @@ async function saveFilterChanges(form){
       uploaded=true;
     }
     const payload={name,category_id:categoryId};
-    if(replacementPath)payload.storage_path=replacementPath;
+    if(replacementPath){payload.storage_path=replacementPath;if(filter.creative_design)payload.creative_design=null;}
     const {data,error}=await api.from('filters').update(payload)
       .eq('id',filter.id).eq('company_id',filter.company_id)
       .eq('storage_path',filter.storage_path).select('id').single();
@@ -4127,7 +4135,7 @@ async function handleForm(event){event.preventDefault();const form=event.target;
       await runCreativeJob(api,created.company_id,{validatePNG,notify:toast});
     }catch(error){
       app.modal=null;await loadData();
-      throw new Error('Cliente cadastrado, mas a personalização ficou pendente: '+errorMessage(error)+'. Abra Editar e use Conferir geração.');
+      throw new Error('Cliente cadastrado, mas a personalização ficou pendente: '+errorMessage(error)+'. Confira os dados em Clientes e use Conferir geração.');
     }
   }
 }if(form.id==='categoryForm'){const p={company_id:values.company_id,name:values.name.trim()};const q=app.modal.recordId?api.from('categories').update(p).eq('id',app.modal.recordId):api.from('categories').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='invoiceForm'){const p={company_id:values.company_id,amount:Number(values.amount),due_date:values.due_date,status:values.status,paid_at:values.status==='paid'?new Date().toISOString():null,notes:values.notes||null};const q=app.modal.recordId?api.from('invoices').update(p).eq('id',app.modal.recordId):api.from('invoices').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='filterForm')await filterUpload(form);if(form.id==='editFilterForm')await saveFilterChanges(form);if(form.id==='passwordForm')await manager({action:'reset_password',company_id:app.modal.recordId,password:values.password});if(form.id==='settingsForm'){const support=String(values.supportWhatsapp||'').trim();const digits=support.replace(/\D/g,'');if(support&&!(digits.length===10||digits.length===11||digits.length===12&&digits.startsWith('55')||digits.length===13&&digits.startsWith('55')))throw new Error('Informe um WhatsApp com DDD válido, como (44) 99999-9999.');const branding={...app.settings.branding,appName:values.appName,supportWhatsapp:support};const {error}=await api.from('app_settings').upsert({key:'branding',value:branding});if(error)throw error;}clearFilterDraftUrl();clearFilterBatch();app.modal=null;await loadData();toast('Alterações salvas com sucesso.');}catch(error){toast(errorMessage(error))}finally{if(button?.isConnected)button.disabled=false;}}
