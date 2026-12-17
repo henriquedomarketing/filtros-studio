@@ -28,6 +28,48 @@ export function resolveDesign(design, company){
 }
 export function rgba(s){const c=hex(s.color).slice(1);return 'rgba('+[0,2,4].map(i=>parseInt(c.slice(i,i+2),16)).join(',')+','+clamp(s.alpha,0,1)+')'}
 export function fitBox(iw,ih,w,h){const r=Math.min(w/iw,h/ih);return {w:iw*r,h:ih*r,x:(w-iw*r)/2,y:(h-ih*r)/2}}
+// Radius is stored in document pixels. Clamp against the actual rendered box
+// so resizing cannot produce self-intersecting corners.
+export const cornerRadiusLimit=(w,h)=>Math.max(0,Math.floor(Math.min(Number(w)||0,Number(h)||0)/2));
+export function effectiveCornerRadii(layer,w=layer.w,h=layer.h){
+  const max=cornerRadiusLimit(w,h),uniform=clamp(layer.radius,0,max);
+  const values=Array.isArray(layer.cornerRadii)&&layer.cornerRadii.length===4?layer.cornerRadii:[uniform,uniform,uniform,uniform];
+  return values.map(v=>clamp(v,0,max));
+}
+const lerpPoint=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function splitCubic(c,t){
+  const a=lerpPoint(c[0],c[1],t),b=lerpPoint(c[1],c[2],t),d=lerpPoint(c[2],c[3],t);
+  const e=lerpPoint(a,b,t),f=lerpPoint(b,d,t),m=lerpPoint(e,f,t);
+  return [[c[0],a,e,m],[m,f,d,c[3]]];
+}
+function cubicSlice(c,start,end){
+  if(start===0&&end===1)return c;
+  if(end<=start){const p=splitCubic(c,start)[0][3];return [p,p,p,p]}
+  const left=splitCubic(c,end)[0];return start>0?splitCubic(left,start/end)[1]:left;
+}
+// Preserve existing Bézier handles; round only angular nodes (zero handles).
+// Length-based trimming prevents short adjacent edges from crossing each other.
+export function roundedPathSegments(points,w,h,radius=0){
+  const nodes=points.map(p=>({x:p.x*w,y:p.y*h,dx:(Number(p.dx)||0)*w,dy:(Number(p.dy)||0)*h}));
+  const r=clamp(radius,0,cornerRadiusLimit(w,h));
+  const sharp=p=>Math.hypot(p.dx,p.dy)<1e-8;
+  return nodes.map((p,i)=>{
+    const q=nodes[(i+1)%nodes.length],c=[p,{x:p.x+p.dx,y:p.y+p.dy},{x:q.x-q.dx,y:q.y-q.dy},q];
+    if(!r||(!sharp(p)&&!sharp(q)))return {curve:c,corner:q,roundedEnd:false};
+    const table=[0];let prev=p;
+    for(let k=1;k<=32;k++){const pt=splitCubic(c,k/32)[0][3];table.push(table[k-1]+distance(prev,pt));prev=pt}
+    const total=table[32];
+    if(total<1e-8)return {curve:c,corner:q,roundedEnd:false};
+    const trim=Math.min(r,total*.45);
+    function atLength(len){
+      if(len<=0)return 0;if(len>=total)return 1;
+      let k=1;while(k<32&&table[k]<len)k++;
+      const span=table[k]-table[k-1];return (k-1+(span>0?(len-table[k-1])/span:0))/32;
+    }
+    return {curve:cubicSlice(c,sharp(p)?atLength(trim):0,sharp(q)?atLength(total-trim):1),corner:q,roundedEnd:sharp(q)};
+  });
+}
 export function editableLayers(design){
   return design.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>({id:l.id,text:l.text,x:l.x,y:l.y,width:l.w,size:l.size,font:l.font,weight:l.weight,color:l.fill.stops[0].color,align:l.align,lineHeight:1.15,stroke:0,strokeColor:'#000000',shadow:false,italic:false,underline:false,strike:false,uppercase:false,canEdit:true,canMove:true,canResize:true}));
 }
