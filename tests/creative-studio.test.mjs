@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer} from '../creative-core.js';
+import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer,resizeCreativeTextWidth} from '../creative-core.js';
 const company={name:'Loja A',phone:'44 0000-0000',creative_profile:{primary:'#ff0000',secondary:'#000000',neutral:'#ffffff',instagram:'@lojaa'}};
 test('Só troca cores explicitamente vinculadas, inclusive cada ponto do degradê',()=>{
   const d=blankDesign(1350),shape=makeLayer('rect',1350);shape.fill.kind='linear';shape.fill.angle=67;shape.fill.stops[0].role='primary';shape.fill.stops[0].alpha=.3;shape.fill.stops[1].color='#aabbcc';d.layers.push(shape);
@@ -140,4 +140,26 @@ test('Studio abre o textarea na arte por dois toques, mantém vínculo e salva u
   assert.match(src,/entry\.addEventListener\('blur',finishInline\)/);
   assert.match(src,/layers:d\.layers\.filter\(l=>l\.id!==inlineEdit\.id\)/);
   assert.match(css,/\.creative-inline-text\[hidden\]\{display:none!important\}/);
+});
+
+test('Alças laterais ajustam a caixa de texto sem mudar fonte, altura ou a outra borda',()=>{
+  const l=makeLayer('text');Object.assign(l,{x:80,w:920,h:110,size:80});
+  const right=resizeCreativeTextWidth(l,-350,'right');
+  assert.deepEqual(right,{x:80,w:570});
+  const left=resizeCreativeTextWidth(l,350,'left');
+  assert.deepEqual(left,{x:430,w:570});
+  assert.equal(left.x+left.w,l.x+l.w);
+  assert.deepEqual(resizeCreativeTextWidth(l,-3000,'right'),{x:80,w:40});
+  assert.deepEqual(resizeCreativeTextWidth(l,-5000,'left'),{x:-80,w:1080});
+  Object.assign(l,left);
+  assert.equal(l.size,80);assert.equal(l.h,110);
+  assert.equal(editableLayers({layers:[l]})[0].width,570);
+});
+test('Seleção de texto oferece as duas alças, bloqueadas para outras formas',()=>{
+  const src=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  assert.match(src,/data-text-width="left"/);
+  assert.match(src,/data-text-width="right"/);
+  assert.match(src,/handle\.hidden=l\.type!=='text'\|\|l\.locked/);
+  assert.match(src,/resizeCreativeTextWidth\(drag,dx,drag\.widthSide\)/);
+  assert.match(src,/smartBounds\(canvas\.getContext\('2d'\),smart\)\.height/);
 });
