@@ -94,6 +94,11 @@ export const isEmbeddedImage=src=>typeof src==='string'&&/^data:image\/(?:png|jp
 export function rotateVector(x,y,degrees){
   const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return {x:x*c-y*s,y:x*s+y*c};
 }
+// Resize only the text box, not the font. The opposite edge is the anchor.
+export function resizeCreativeTextWidth(start,dx,side){
+  const width=clamp(Math.round(start.w+(side==='left'?-dx:dx)),40,1080);
+  return {x:side==='left'?start.x+start.w-width:start.x,w:width};
+}
 export function hitLayer(l,p){
   const h=l.type==='text'?Math.max(l.h,l.size):l.h;
   const v=rotateVector(p.x-l.x-l.w/2,p.y-l.y-h/2,l.type==='text'?0:-l.rotation);
