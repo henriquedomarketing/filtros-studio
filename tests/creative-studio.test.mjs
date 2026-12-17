@@ -129,3 +129,15 @@ test('Arrastar entre grupos mantém textos editáveis sobre o PNG e reordena den
   assert.deepEqual(reorderCreativeLayer(doc,a.id,b.id,'before'),[rect,image,b,a]);
   assert.strictEqual(reorderCreativeLayer(doc,image.id,b.id,'before'),doc);
 });
+
+test('Studio abre o textarea na arte por dois toques, mantém vínculo e salva uma entrada de histórico',()=>{
+  const src=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../creative-studio.css',import.meta.url),'utf8');
+  assert.match(src,/id="creativeInlineText"/);
+  assert.match(src,/textTaps\.tap\(l\.id,e\)\)openInline\(\)/);
+  assert.match(src,/if\(!inlineEdit\.snapshotted\)\{snapshot\(\);inlineEdit\.snapshotted=true\}/);
+  assert.match(src,/l\.text=value/);
+  assert.match(src,/entry\.addEventListener\('blur',finishInline\)/);
+  assert.match(src,/layers:d\.layers\.filter\(l=>l\.id!==inlineEdit\.id\)/);
+  assert.match(css,/\.creative-inline-text\[hidden\]\{display:none!important\}/);
+});
