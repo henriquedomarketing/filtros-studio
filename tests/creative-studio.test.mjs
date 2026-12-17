@@ -62,3 +62,49 @@ test('Imagens incorporadas permanecem fixas e validadas na cópia',async()=>{
   l.src='data:image/png;base64,'+'A'.repeat(MAX_DESIGN_BYTES);
   assert.ok(designBytes(d)>MAX_DESIGN_BYTES);assert.throws(()=>assertDesign(d),/Modelo muito grande/);
 });
+
+test('Arredondamento uniforme e independente respeita as dimensões e as cópias',async()=>{
+  const {effectiveCornerRadii,cornerRadiusLimit}=await import('../creative-core.js');
+  const d=blankDesign(),l=makeLayer('rect');l.w=300;l.h=100;l.radius=40;d.layers.push(l);
+  assert.equal(cornerRadiusLimit(l.w,l.h),50);
+  assert.deepEqual(effectiveCornerRadii(l),[40,40,40,40]);
+  l.cornerRadii=[0,80,20,-5];
+  assert.deepEqual(effectiveCornerRadii(l),[0,50,20,0]);
+  assert.deepEqual(effectiveCornerRadii(l,40,300),[0,20,20,0]);
+  assert.deepEqual(resolveDesign(d,company).layers[0].cornerRadii,l.cornerRadii);
+});
+test('Cantos de triângulos e desenhos Bézier não cruzam bordas e preservam pontos suaves',async()=>{
+  const {roundedPathSegments}=await import('../creative-core.js');
+  const points=[{x:.5,y:0},{x:1,y:1},{x:0,y:1}];
+  const plain=roundedPathSegments(points,200,120,0);
+  assert.deepEqual(plain[0].curve[0],{x:100,y:0,dx:0,dy:0});
+  assert.ok(!plain.some(s=>s.roundedEnd));
+  const rounded=roundedPathSegments(points,200,120,60);
+  assert.ok(rounded.every(s=>s.roundedEnd));
+  for(const seg of rounded)for(const p of seg.curve){assert.ok(Number.isFinite(p.x));assert.ok(Number.isFinite(p.y));assert.ok(p.x>=0&&p.x<=200&&p.y>=0&&p.y<=120)}
+  const curve=roundedPathSegments([{x:0,y:0,dx:.1,dy:0},{x:1,y:0,dx:.1,dy:0},{x:.5,y:1,dx:0,dy:0}],200,120,40);
+  assert.equal(curve[0].roundedEnd,false);
+  assert.equal(curve[1].roundedEnd,true);
+});
+test('Canvas recorta imagens e aplica o contorno também aos degradês',async()=>{
+  const {paintCreative,prepareCreativeImages}=await import('../creative-render.js');
+  const calls=[],gradient={addColorStop(...a){calls.push(['stop',...a])}};
+  const methods=['clearRect','save','translate','rotate','beginPath','moveTo','lineTo','arcTo','closePath','fill','clip','drawImage','restore','bezierCurveTo','quadraticCurveTo'];
+  const ctx=Object.fromEntries(methods.map(m=>[m,(...args)=>calls.push([m,...args])]));
+  ctx.createLinearGradient=()=>gradient;
+  const canvas={width:1080,height:1350,getContext:()=>ctx};
+  const d=blankDesign(1350);const rect=makeLayer('rect');rect.fill.kind='linear';rect.radius=20;d.layers.push(rect);
+  const tri=makeLayer('triangle');tri.radius=20;d.layers.push(tri);
+  paintCreative(canvas,d,{includeText:false});
+  assert.ok(calls.some(c=>c[0]==='stop'));assert.ok(calls.some(c=>c[0]==='arcTo'));assert.ok(calls.some(c=>c[0]==='quadraticCurveTo'));
+  const oldImage=globalThis.Image;
+  try{
+    globalThis.Image=class {naturalWidth=200;naturalHeight=100;set src(v){queueMicrotask(()=>this.onload())}};
+    const photo=makeLayer('image');photo.src='data:image/png;base64,YWJj';photo.cornerRadii=[20,0,0,20];d.layers=[photo];
+    await prepareCreativeImages(d);calls.length=0;paintCreative(canvas,d,{includeText:false});
+    const clip=calls.findIndex(c=>c[0]==='clip'),image=calls.findIndex(c=>c[0]==='drawImage');
+    assert.ok(clip>=0&&image>clip);assert.equal(calls.filter(c=>c[0]==='arcTo').length,2);
+    photo.cornerRadii=[0,0,0,0];calls.length=0;paintCreative(canvas,d,{includeText:false});
+    assert.ok(!calls.some(c=>c[0]==='clip'));assert.ok(calls.some(c=>c[0]==='drawImage'));
+  }finally{if(oldImage===undefined)delete globalThis.Image;else globalThis.Image=oldImage}
+});
