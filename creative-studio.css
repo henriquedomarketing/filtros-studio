@@ -68,3 +68,11 @@
 .creative-align-icon.left{align-items:flex-start}.creative-align-icon.center{align-items:center}.creative-align-icon.right{align-items:flex-end}
 .creative-align-icon i{display:block;width:20px;height:2px;background:currentColor;border-radius:1px}
 .creative-align-icon i:nth-child(2){width:12px}
+
+/* Contact vectors are lightweight, selectable shapes with an optional cutout badge. */
+.creative-icon-library{margin-top:12px;border-top:1px solid #e5ebf5;padding-top:10px}
+.creative-icon-library summary{cursor:pointer;font-weight:700;font-size:12px;color:#253350;padding:5px 0 8px}
+.creative-icon-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.creative-icon-grid .creative-icon-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 3px;min-width:0;color:#001893;font-size:10px;line-height:1.2}
+.creative-icon-button svg{display:block;width:28px;height:28px;flex:none}
+.creative-icon-button span{max-width:100%;overflow-wrap:anywhere}
