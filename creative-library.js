@@ -1,4 +1,4 @@
-import {creativeColorStops} from './creative-core.js';
+import {creativeColorStops} from './creative-core.js?v=20261218-waves';
 // Pure helpers shared by the production library and the local demonstration.
 export const creativeFormats = [
   {value:'1920',label:'Stories',dimensions:'1080 × 1920'},

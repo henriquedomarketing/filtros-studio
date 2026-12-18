@@ -1,10 +1,10 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-rectangle';
-import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
-import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-rectangle';
-import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-rectangle';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-rectangle';
-import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
+import { mountCreativeEditor } from './creative-editor.js?v=20261218-waves';
+import { companyCreativeProfile, copy, makeLayer } from './creative-core.js?v=20261218-waves';
+import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-waves';
+import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-waves';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-waves';
+import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js?v=20261218-waves';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261218-font-metrics';
 

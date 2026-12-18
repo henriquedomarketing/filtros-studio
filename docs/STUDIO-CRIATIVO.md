@@ -19,3 +19,6 @@ Os modelos geram cópias por empresa. Salvar um mestre atualiza automaticamente 
 - A transparência da base PNG é verificada antes de publicar; se um cadastro sofrer interrupção, use **Clientes → Conferir geração**.
 - No editor de desktop: Ctrl+C/V/X, Ctrl+D, Delete, Ctrl+Z/Y, Ctrl+S e setas (Shift acelera). Imagens PNG/JPEG/WebP podem ser importadas e coladas. A cópia de camadas é mantida na mesma aba.
 - O ambiente /studio-demo continua independente: criações locais da demonstração não são importadas automaticamente.
+
+### Ondas vetoriais
+A aba **Ondas** oferece oito desenhos originais, para topo, rodapé e faixas flutuantes. Cada onda é uma camada redimensionável, rotacionável e espelhável. A cor base aceita preenchimento sólido ou degradê; as faixas de destaque/detalhe têm cor, opacidade e vínculo independentes (fixa, principal, secundária ou neutra). As áreas vazadas permanecem transparentes no PNG. As cópias resolvem todos os vínculos usando a identidade da empresa, da mesma forma que as demais formas.

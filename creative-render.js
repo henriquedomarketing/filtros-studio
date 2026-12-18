@@ -1,5 +1,6 @@
+import {waveGeometry,isCreativeWave} from './creative-waves.js?v=20261218-waves';
 import {bannerGeometry,isCreativeBanner} from './creative-banners.js';
-import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon, LOGO_FRAME_WIDTH, LOGO_FRAME_HEIGHT} from './creative-core.js?v=20261218-logo-rectangle';
+import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon, LOGO_FRAME_WIDTH, LOGO_FRAME_HEIGHT} from './creative-core.js?v=20261218-waves';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js?v=20261218-font-metrics';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;
@@ -57,6 +58,25 @@ export function paintCreativeBanner(ctx,l){
   }
   if(l.glyphFill.alpha>0){ctx.fillStyle=rgba(l.glyphFill);ctx.fill(glyph,'evenodd')}
 }
+// Composite the disjoint regions on a transparent scratch surface using
+// additive coverage. This avoids dark / transparent seams at shared curves
+// and applies the layer opacity exactly once when drawn on the artwork.
+let waveSurface=null;
+export function paintCreativeWave(ctx,l){
+  if(!isCreativeWave(l.waveStyle))return;
+  const regions=waveGeometry(l.waveStyle,l.w,l.h,{flipX:l.waveFlipX,flipY:l.waveFlipY});
+  if(!waveSurface)waveSurface=document.createElement('canvas');
+  const width=Math.max(1,Math.min(2160,Math.ceil(l.w))),height=Math.max(1,Math.min(3840,Math.ceil(l.h)));
+  if(waveSurface.width!==width)waveSurface.width=width;if(waveSurface.height!==height)waveSurface.height=height;
+  const c=waveSurface.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,width,height);
+  c.setTransform(width/l.w,0,0,height/l.h,0,0);c.globalAlpha=1;c.globalCompositeOperation='lighter';
+  for(const {part,path} of regions){
+    if(part==='main')c.fillStyle=fill(c,l);
+    else {const stop=l.waveFills?.[part];if(!stop||stop.alpha<=0)continue;c.fillStyle=rgba(stop)}
+    c.fill(new Path2D(path));
+  }
+  ctx.drawImage(waveSurface,0,0,l.w,l.h);
+}
 const embeddedImages=new Map(), renderVersions=new WeakMap();
 function cachedImage(src){
   if(!isEmbeddedImage(src))return null;
@@ -85,13 +105,14 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
   for(const l of d.layers){
     if(l.hidden||l.type==='text')continue;
     ctx.save();ctx.translate(l.x+l.w/2,l.y+l.h/2);ctx.rotate(l.rotation*Math.PI/180);ctx.translate(-l.w/2,-l.h/2);ctx.globalAlpha=l.opacity;
-    if(l.type!=='image'&&l.type!=='logo')ctx.fillStyle=fill(ctx,l);ctx.beginPath();
+    if(l.type!=='image'&&l.type!=='logo'&&l.type!=='wave')ctx.fillStyle=fill(ctx,l);ctx.beginPath();
     if(l.type==='rect'){traceRoundedBox(ctx,0,0,l.w,l.h,l);ctx.fill()}
     else if(l.type==='ellipse'){ctx.ellipse(l.w/2,l.h/2,l.w/2,l.h/2,0,0,Math.PI*2);ctx.fill()}
     else if(l.type==='triangle'){traceRoundedPath(ctx,[{x:.5,y:0},{x:1,y:1},{x:0,y:1}],l);ctx.fill()}
     else if(l.type==='path'&&l.points.length){traceRoundedPath(ctx,l.points,l);ctx.fill()}
     else if(l.type==='icon'){paintCreativeIcon(ctx,l)}
     else if(l.type==='banner'){paintCreativeBanner(ctx,l)}
+    else if(l.type==='wave'){paintCreativeWave(ctx,l)}
     else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
     else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){paintCreativeLogoPlaceholder(ctx,l)}}
     ctx.restore();

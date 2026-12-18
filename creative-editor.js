@@ -1,8 +1,9 @@
+import {creativeWaves,isCreativeWave,waveParts,wavePartLabels,waveGeometry} from './creative-waves.js?v=20261218-waves';
 import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
-import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops,rectangularLogoSlot,resizeRectangularLogoSlot,LOGO_ASPECT_RATIO} from './creative-core.js?v=20261218-logo-rectangle';
-import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261218-logo-rectangle';
+import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops,rectangularLogoSlot,resizeRectangularLogoSlot,LOGO_ASPECT_RATIO} from './creative-core.js?v=20261218-waves';
+import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261218-waves';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js?v=20261218-font-metrics';
-import {editableLayers} from './creative-core.js?v=20261218-logo-rectangle';
+import {editableLayers} from './creative-core.js?v=20261218-waves';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(values,current)=>values.map(v=>{const [val,name]=Array.isArray(v)?v:[v,v];return '<option value="'+esc(val)+'" '+(val===current?'selected':'')+'>'+esc(name)+'</option>'}).join('');
@@ -30,12 +31,17 @@ export function bannerThumbnail(key){
     (g.inside&&b.insideAlpha?'<path d="'+g.inside+'" fill="'+b.inside+'"/>':'')+
     '<path d="'+creativeIcons[b.icon].path+'" transform="translate('+g.glyph.x+' '+g.glyph.y+') scale('+g.glyph.size/24+')" fill="'+glyphColor+'" fill-rule="evenodd"/></svg>';
 }
+export function waveThumbnail(key){
+  const p=creativeWaves[key];
+  return '<svg viewBox="0 0 280 84" aria-hidden="true">'+waveGeometry(key,280,84).map(({part,path})=>'<path d="'+path+'" fill="'+p.colors[part]+'"/>').join('')+'</svg>';
+}
 export function creativeElementLibrary(){
-  const tabs=[['shapes','Formas'],['banners','Barras'],['icons','Ícones']];
+  const tabs=[['shapes','Formas'],['banners','Barras'],['waves','Ondas'],['icons','Ícones']];
   const groups=[['Contato e redes',['phone','location','whatsapp','instagram','facebook','tiktok','email','website','search','link','chat','directions']],['Comércio e utilidades',Object.keys(creativeIcons).filter(k=>!['phone','location','whatsapp','instagram','facebook','tiktok','email','website','search','link','chat','directions'].includes(k))]];
   return '<section class="creative-element-library" aria-label="Biblioteca de elementos"><div class="creative-quick-grid">'+basicTile('text','Texto')+basicTile('logo','Logo')+basicTile('image','Imagem')+'</div><div class="creative-element-tabs" role="group" aria-label="Tipo de elemento">'+tabs.map(([key,label])=>'<button type="button" data-element-tab="'+key+'" aria-pressed="'+(key==='shapes')+'">'+label+'</button>').join('')+'</div>'+
     '<div data-element-panel="shapes" class="creative-element-grid">'+basicTile('rect','Retângulo')+basicTile('ellipse','Círculo')+basicTile('triangle','Triângulo')+basicTile('pen','Caneta')+'</div>'+
     '<div data-element-panel="banners" class="creative-banner-grid" hidden>'+Object.entries(creativeBanners).map(([key,b])=>tile('banner-'+key,b.label,bannerThumbnail(key),'creative-banner-tile')).join('')+'</div>'+
+    '<div data-element-panel="waves" class="creative-wave-grid" hidden>'+Object.entries(creativeWaves).map(([key,p])=>tile('wave-'+key,p.label,waveThumbnail(key),'creative-wave-tile')).join('')+'</div>'+
     '<div data-element-panel="icons" hidden>'+groups.map(([name,keys])=>'<h4>'+name+'</h4><div class="creative-icon-grid">'+keys.map(k=>iconTile([k,creativeIcons[k]])).join('')+'</div>').join('')+'</div></section>';
 }
 const defaultCompany={name:'Empresa exemplo',phone:'(44) 99999-0000',creative_profile:{primary:'#CF273B',secondary:'#172239',neutral:'#FFFFFF',whatsapp:'(44) 99999-0000',address:'Rua Exemplo, 100',instagram:'@empresa',facebook:'@empresa',tiktok:''}};
@@ -209,6 +215,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
     else p+='<div class="creative-two">'+field('w','Largura',Math.round(l.w),'number',l.type==='text'?'min="40" max="1080"':'min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
     if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques para editar. Arraste as alças laterais para ajustar a largura.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>';
+    if(l.type==='wave')p+='<div class="creative-wave-options"><label class="creative-check"><input type="checkbox" data-prop="waveFlipX" '+(l.waveFlipX?'checked':'')+'> Inverter horizontal</label><label class="creative-check"><input type="checkbox" data-prop="waveFlipY" '+(l.waveFlipY?'checked':'')+'> Inverter vertical (topo/base)</label></div>';
     if(l.type==='icon')p+=select('iconStyle','Estilo',[['badge','Círculo vazado'],['plain','Ícone livre']],l.iconStyle);
     if(l.type==='banner'){
       p+=select('icon','Ícone da barra',Object.entries(creativeIcons).map(([k,v])=>[k,v.label]),l.icon)+select('iconSide','Posição do ícone',[['left','Esquerda'],['right','Direita']],l.iconSide);
@@ -223,12 +230,19 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
       }
     }
     if(!['logo','image'].includes(l.type)){
-      p+='<hr><h3>Preenchimento</h3>';
+      p+='<hr><h3>'+(l.type==='wave'?'Cor da base':'Preenchimento')+'</h3>';
       if(l.type!=='text')p+=select('fill.kind','Tipo',[['solid','Cor sólida'],['linear','Degradê linear'],['radial','Degradê radial']],l.fill.kind);
       if(l.fill.kind==='linear')p+=field('fill.angle','Ângulo',l.fill.angle,'number','min="0" max="360"');
       const s=l.fill.kind==='solid'||l.type==='text'?l.fill.stops.slice(0,1):l.fill.stops;
       p+=s.map((s,i)=>'<div class="creative-stop"><div class="creative-two">'+field('stop.'+i+'.color','Cor',s.color,'color')+(l.type!=='text'?field('stop.'+i+'.alpha','Opacidade',Math.round(s.alpha*100),'range','min="0" max="100"'):'')+'</div>'+(!isCopy?select('stop.'+i+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),s.role):'')+(l.fill.kind!=='solid'&&l.type!=='text'?field('stop.'+i+'.offset','Posição %',Math.round(s.offset*100),'number','min="0" max="100"')+(l.fill.stops.length>2?btn('stop-remove-'+i,'Remover ponto'):''):'')+'</div>').join('');
       if(l.fill.kind!=='solid'&&l.type!=='text'&&l.fill.stops.length<8)p+=btn('stop-add','＋ Ponto de cor');
+    }
+    if(l.type==='wave'){
+      const parts=waveParts(l.waveStyle).filter(k=>k!=='main');
+      for(const key of parts){
+        const stop=l.waveFills[key],prop='waveFills.'+key;
+        p+='<div class="creative-stop creative-wave-color"><strong>'+wavePartLabels[key]+'</strong><div class="creative-two">'+field(prop+'.color','Cor',stop.color,'color')+field(prop+'.alpha','Opacidade',Math.round(stop.alpha*100),'range','min="0" max="100"')+'</div>'+(!isCopy?select(prop+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),stop.role):'')+'</div>';
+      }
     }
     if(l.type==='banner'){
       const part=(key,title)=>'<div class="creative-stop"><strong>'+title+'</strong><div class="creative-two">'+field(key+'.color','Cor',l[key].color,'color')+field(key+'.alpha','Opacidade',Math.round(l[key].alpha*100),'range','min="0" max="100"')+'</div>'+(!isCopy?select(key+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),l[key].role):'')+'</div>';
@@ -246,7 +260,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
   }
   function render(){refreshLayers();refreshProps();draw();loadSmartFonts({layers:editableLayers(doc),fonts:[]}).then(draw).catch(()=>{});}
   function selectLayer(id){finishInline();textTaps.reset();selected=id;render()}
-  function add(type,icon){snapshot();const l=makeLayer(type,doc.height,icon);l.y+=Math.min(doc.layers.length*35,300);const i=doc.layers.findIndex(v=>v.type==='text');if(type!=='text'&&i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);selectLayer(l.id)}
+  function add(type,icon){snapshot();const l=makeLayer(type,doc.height,icon);if(type!=='wave')l.y+=Math.min(doc.layers.length*35,300);const i=doc.layers.findIndex(v=>v.type==='text');if(type!=='text'&&i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);selectLayer(l.id)}
   function endPen(cancel=false){if(!cancel&&points.length<3)return notify('Adicione ao menos três pontos.');if(!cancel){snapshot();const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(10,Math.max(...points.map(p=>p.x))-x),h=Math.max(10,Math.max(...points.map(p=>p.y))-y);const l=makeLayer('path',doc.height);Object.assign(l,{x,y,w,h,points:points.map(p=>({x:(p.x-x)/w,y:(p.y-y)/h,dx:p.dx/w,dy:p.dy/h}))});const i=doc.layers.findIndex(v=>v.type==='text');if(i>=0)doc.layers.splice(i,0,l);else doc.layers.push(l);selected=l.id}pen=false;points=[];$('creativePenTools').hidden=true;render()}
   async function uploadImage(file){
     if(!file||importing)return;
@@ -277,6 +291,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
     try{
       if(['rect','ellipse','triangle','text','logo'].includes(act)){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add(act);return}
       if(act.startsWith('icon-')&&isCreativeIcon(act.slice(5))){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add('icon',act.slice(5));return}
+      if(act.startsWith('wave-')&&isCreativeWave(act.slice(5))){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add('wave',act.slice(5));return}
       if(act.startsWith('banner-')&&isCreativeBanner(act.slice(7))){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add('banner',act.slice(7));return}
       if(act==='image'){$('creativeImageUpload').click();return}
       if(act==='back'){if(saving)return;if(!dirty||confirm('Sair sem salvar as alterações?'))back?.();return}
@@ -336,6 +351,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
     else if(k==='shadow'&&l.type==='text'){l.shadow=v===true;if(l.shadow)l.shadowSettings=normalizeTextShadow(l.shadowSettings)}
     else if(k.startsWith('shadow.')&&l.type==='text'){const key=k.slice(7);l.shadowSettings=normalizeTextShadow({...normalizeTextShadow(l.shadowSettings),[key]:key==='opacity'?v/100:v})}
     else if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
+    else if(l.type==='wave'&&/^waveFills\.(accent|detail)\.(color|alpha|role)$/.test(k)){const [,part,key]=k.split('.');if(l.waveFills[part])l.waveFills[part][key]=key==='alpha'?clamp(v/100,0,1):v}
     else if(l.type==='banner'&&/^(glyphFill|interiorFill)\.(color|alpha|role)$/.test(k)){const [part,key]=k.split('.');l[part][key]=key==='alpha'?clamp(v/100,0,1):v}
     else if(k.startsWith('corner.')){const radii=effectiveCornerRadii(l);radii[Number(k.split('.')[1])]=clamp(v,0,cornerRadiusLimit(l.w,l.h));l.cornerRadii=radii}
     else if(k.startsWith('fill.')){l.fill[k.split('.')[1]]=v}
