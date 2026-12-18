@@ -11,7 +11,24 @@ export function companyCreativeProfile(input){
   for(const f of paletteRoles.slice(1))p[f]=hex(input['creative_'+f],f==='neutral'?'#ffffff':f==='secondary'?'#101d39':'#001893');
   return p;
 }
-export function makeLayer(type, h=1920){
+// Closed vector outlines, authored in a 24 × 24 coordinate system.
+export const creativeIcons = Object.freeze({
+  phone:{label:'Telefone',path:'M5.1 2C3.4 2 2 3.4 2 5.1C2 14.4 9.6 22 18.9 22C20.6 22 22 20.6 22 18.9V16.5C22 15.7 21.5 15 20.8 14.8L16.8 13.5C16 13.2 15.1 13.5 14.6 14.2L13.1 16.1C10 14.6 7.4 12 5.9 8.9L7.8 7.4C8.5 6.9 8.8 6 8.5 5.2L7.2 3.2C7 2.5 6.3 2 5.5 2Z'},
+  location:{label:'Localização',path:'M12 1C7.2 1 3.5 4.8 3.5 9.5C3.5 15.5 10.2 21.8 12 23C13.8 21.8 20.5 15.5 20.5 9.5C20.5 4.8 16.8 1 12 1ZM12 6A3.5 3.5 0 1 1 12 13A3.5 3.5 0 1 1 12 6Z'},
+  whatsapp:{label:'WhatsApp',path:'M12 1A10.8 10.8 0 0 0 2.5 17L1 23L7.1 21.5A10.8 10.8 0 1 0 12 1ZM12 3.1A8.7 8.7 0 1 1 7.4 19.1L4 20L4.9 16.6A8.7 8.7 0 0 1 12 3.1ZM8.1 6.4C7.1 6.4 6.4 7.3 6.4 8.5C6.4 12.5 11.7 17.6 15.6 17.6C16.8 17.6 17.8 16.7 17.8 15.6L17.6 14.9L14.6 13.6L13.3 15C11.4 14.2 9.9 12.7 9 10.8L10.3 9.6L9 6.6Z'},
+  instagram:{label:'Instagram',path:'M7 1.5H17A5.5 5.5 0 0 1 22.5 7V17A5.5 5.5 0 0 1 17 22.5H7A5.5 5.5 0 0 1 1.5 17V7A5.5 5.5 0 0 1 7 1.5ZM7 4H17A3 3 0 0 1 20 7V17A3 3 0 0 1 17 20H7A3 3 0 0 1 4 17V7A3 3 0 0 1 7 4ZM12 6.5A5.5 5.5 0 1 1 12 17.5A5.5 5.5 0 1 1 12 6.5ZM12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9ZM17.8 5.3A1.3 1.3 0 1 1 17.8 7.9A1.3 1.3 0 1 1 17.8 5.3Z'},
+  facebook:{label:'Facebook',path:'M14.4 23H10V13.1H6.5V9.2H10V6.4C10 2.8 12.1 1 15.5 1C16.7 1 17.7 1.1 18.5 1.2V5H16.5C14.9 5 14.4 5.8 14.4 7V9.2H18.3L17.8 13.1H14.4Z'},
+  tiktok:{label:'TikTok',path:'M14 1H18C18.4 4.2 20.1 5.8 23 6.1V10.2C21 10.1 19.4 9.5 18 8.5V16C18 20 15 23 11 23C7 23 4 20 4 16C4 12 7 9 11 9C11.4 9 11.7 9 12 9.1V13.3C11.7 13.2 11.4 13.1 11 13.1C9.3 13.1 8 14.3 8 16C8 17.7 9.3 19 11 19C12.7 19 14 17.7 14 16Z'},
+  email:{label:'E-mail',path:'M3 4H21C22.1 4 23 4.9 23 6V6.8L12 14.7L1 6.8V6C1 4.9 1.9 4 3 4ZM1 9.8L11.4 17.3Q12 17.7 12.6 17.3L23 9.8V18C23 19.1 22.1 20 21 20H3C1.9 20 1 19.1 1 18Z'},
+  website:{label:'Site',path:'M12 1A11 11 0 1 1 12 23A11 11 0 1 1 12 1ZM10.9 3.4C7.8 3.8 5.1 5.9 4 8.6H7.2C7.9 6.5 9.2 4.7 10.9 3.4ZM13.1 3.4C14.8 4.7 16.1 6.5 16.8 8.6H20C18.9 5.9 16.2 3.8 13.1 3.4ZM12 5.1C10.9 6.1 10.1 7.3 9.6 8.6H14.4C13.9 7.3 13.1 6.1 12 5.1ZM3.3 10.8A8.6 8.6 0 0 0 3.3 13.2H6.7A14 14 0 0 1 6.7 10.8ZM9 10.8A10 10 0 0 0 9 13.2H15A10 10 0 0 0 15 10.8ZM17.3 10.8A14 14 0 0 1 17.3 13.2H20.7A8.6 8.6 0 0 0 20.7 10.8ZM4 15.4C5.1 18.1 7.8 20.2 10.9 20.6C9.2 19.3 7.9 17.5 7.2 15.4ZM9.6 15.4C10.1 16.7 10.9 17.9 12 18.9C13.1 17.9 13.9 16.7 14.4 15.4ZM16.8 15.4C16.1 17.5 14.8 19.3 13.1 20.6C16.2 20.2 18.9 18.1 20 15.4Z'}
+});
+export const creativeIconStyles=['badge','plain'];
+export const isCreativeIcon=kind=>Object.prototype.hasOwnProperty.call(creativeIcons,kind);
+export function makeLayer(type, h=1920, icon='phone'){
+  if(type==='icon'){
+    if(!isCreativeIcon(icon))throw Error('Ícone desconhecido.');
+    const l=makeLayer('rect',h);return {...l,type:'icon',name:creativeIcons[icon].label,icon,iconStyle:'badge',w:120,h:120};
+  }
   return {id:crypto.randomUUID(),type,x:80,y:Math.round(h*.12),w:type==='text'?920:340,h:type==='text'?110:220,rotation:0,opacity:1,name:{rect:'Retângulo',ellipse:'Círculo',triangle:'Triângulo',path:'Forma vetorial',text:'Texto',logo:'Logo da empresa',image:'Imagem'}[type],fill:{kind:'solid',angle:0,stops:[{color:'#001893',role:'fixed',offset:0,alpha:1},{color:'#ffffff',role:'fixed',offset:1,alpha:1}]},radius:0,text:'Seu texto',binding:'fixed',size:80,font:'Arial',weight:'700',align:'left',points:[],hidden:false,locked:false};
 }
 export const blankDesign=(height=1920)=>({version:1,height,layers:[]});
@@ -122,7 +139,8 @@ export function assertDesign(d){
   if(!d.layers.some(l=>!l.hidden&&l.type!=='text'))throw Error('Adicione pelo menos uma forma, imagem ou logo para criar a base PNG.');
   if(designBytes(d)>MAX_DESIGN_BYTES)throw Error('Modelo muito grande. Use imagens mais leves ou remova elementos.');
   for(const l of d.layers){
-    if(!['rect','ellipse','triangle','path','text','logo','image'].includes(l.type)||!Number.isFinite(l.x)||!Number.isFinite(l.y)||!(l.w>0)||!(l.h>0))throw Error('Elemento inválido.');
+    if(!['rect','ellipse','triangle','path','text','logo','image','icon'].includes(l.type)||!Number.isFinite(l.x)||!Number.isFinite(l.y)||!(l.w>0)||!(l.h>0))throw Error('Elemento inválido.');
+    if(l.type==='icon'&&(!isCreativeIcon(l.icon)||!creativeIconStyles.includes(l.iconStyle)))throw Error('Ícone inválido.');
     if(l.type==='image'&&!isEmbeddedImage(l.src))throw Error('Imagem incorporada inválida.');
     if(l.type==='path'&&l.points.length<3)throw Error('Complete a forma vetorial com pelo menos três pontos.');
   }
