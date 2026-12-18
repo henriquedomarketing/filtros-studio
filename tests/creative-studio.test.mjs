@@ -230,7 +230,8 @@ test('Editor mostra três botões com estado ativo de alinhamento e centralizaç
 
 test('Biblioteca de contato: ícones vetoriais são camadas independentes e reutilizáveis',async()=>{
   const {creativeIcons,creativeIconStyles,isCreativeIcon}=await import('../creative-core.js');
-  assert.deepEqual(Object.keys(creativeIcons),['phone','location','whatsapp','instagram','facebook','tiktok','email','website']);
+  assert.deepEqual(Object.keys(creativeIcons).slice(0,8),['phone','location','whatsapp','instagram','facebook','tiktok','email','website']);
+  assert.ok(Object.keys(creativeIcons).length>=24);
   for(const icon of Object.keys(creativeIcons)){
     assert.ok(isCreativeIcon(icon));const d=blankDesign(),l=makeLayer('icon',1920,icon);d.layers.push(l);
     assert.equal(l.w,l.h);assert.equal(l.name,creativeIcons[icon].label);assert.equal(l.iconStyle,'badge');
@@ -327,4 +328,39 @@ test('Distribuir e ocultar filtros não apaga nem sobrescreve as cópias existen
   await assert.rejects(setCreativeCopyVisibility(api,master,'c',true),/geração pendente/);
   await setCreativeFutureAvailability(api,master.id,true);assert.equal(master.published,true);
   assert.equal(tables.filters.find(f=>f.id==='other').active,true);
+});
+
+test('Faixas reutilizáveis preservam proporções, cores independentes, vínculo e transparência',async()=>{
+  const {creativeBanners,bannerGeometry,bannerHasInterior}=await import('../creative-banners.js');
+  const {creativeColorStops}=await import('../creative-core.js');
+  const {creativeBrandRequirements}=await import('../creative-library.js');
+  for(const [key,preset] of Object.entries(creativeBanners)){
+    const d=blankDesign(),l=makeLayer('banner',1920,key);d.layers=[l];
+    assert.equal(assertDesign(d),d);assert.equal(l.icon,preset.icon);
+    l.fill.stops[0].role='primary';l.glyphFill.role='neutral';l.interiorFill.role='secondary';
+    l.interiorFill.alpha=.4;const resolved=resolveDesign(d,company).layers[0];
+    assert.equal(resolved.fill.stops[0].color,'#ff0000');assert.equal(resolved.glyphFill.color,'#ffffff');
+    if(bannerHasInterior(key))assert.equal(resolved.interiorFill.color,'#000000');
+    assert.equal(resolved.interiorFill.alpha,.4);
+    assert.equal(l.fill.stops[0].role,'primary');assert.equal(l.glyphFill.role,'neutral');
+    assert.ok(creativeColorStops(l,true).some(s=>s.role==='neutral'));
+    assert.match(creativeBrandRequirements({design:d},{creative_profile:{primary:'#123456'}}),/cores/);
+    for(const side of ['left','right']){
+      const a=bannerGeometry(key,300,50,side),b=bannerGeometry(key,900,50,side);
+      assert.equal(a.glyph.size,b.glyph.size);assert.ok(a.glyph.x>=0&&a.glyph.x+a.glyph.size<=300);
+      assert.equal(Boolean(a.inside),bannerHasInterior(key));assert.ok(!a.outer.includes('NaN'));
+    }
+    l.icon='__proto__';assert.throws(()=>assertDesign(d),/Faixa inválida/);
+  }
+});
+test('A biblioteca visual conserva ferramentas originais e mostra faixas e novos ícones',async()=>{
+  const {creativeElementLibrary,bannerThumbnail}=await import('../creative-editor.js');
+  const {creativeBanners}=await import('../creative-banners.js');
+  const html=creativeElementLibrary();
+  for(const k of ['text','logo','image','rect','ellipse','triangle','pen','icon-search','icon-car','icon-location'])assert.ok(html.includes('data-creative="'+k+'"'),k);
+  for(const k of ['shapes','banners','icons'])assert.ok(html.includes('data-element-tab="'+k+'"'));
+  for(const k of Object.keys(creativeBanners)){assert.ok(html.includes('data-creative="banner-'+k+'"'));assert.match(bannerThumbnail(k),/<svg/);}
+  const editor=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  assert.match(editor,/data-creative="banner-text"/);
+  assert.match(editor,/glyphFill\|interiorFill/);
 });
