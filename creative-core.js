@@ -1,3 +1,4 @@
+import {creativeWaves,isCreativeWave,waveParts} from './creative-waves.js?v=20261218-waves';
 import {creativeBanners,isCreativeBanner,bannerHasInterior} from './creative-banners.js';
 // Models are immutable snapshots on onboarding. Only explicit bindings resolve.
 export const paletteRoles = ['fixed','primary','secondary','neutral'];
@@ -48,6 +49,14 @@ export const LOGO_FRAME_WIDTH=1080,LOGO_FRAME_HEIGHT=540;
 export const LOGO_ASPECT_RATIO=LOGO_FRAME_WIDTH/LOGO_FRAME_HEIGHT;
 export const LOGO_SLOT_WIDTH=340,LOGO_SLOT_HEIGHT=LOGO_SLOT_WIDTH/LOGO_ASPECT_RATIO;
 export function makeLayer(type, h=1920, icon='phone'){
+  if(type==='wave'){
+    const style=icon==='phone'?'double':icon;
+    if(!isCreativeWave(style))throw Error('Onda desconhecida.');
+    const p=creativeWaves[style],l=makeLayer('rect',h),height=p.floating?230:320;
+    l.fill.stops[0].color=p.colors.main;
+    return {...l,type:'wave',name:p.label,waveStyle:style,waveFlipX:false,waveFlipY:false,x:0,y:h-height,w:1080,h:height,
+      waveFills:Object.fromEntries(waveParts(style).filter(k=>k!=='main').map(k=>[k,{color:p.colors[k],role:'fixed',alpha:1}]))};
+  }
   if(type==='banner'){
     if(!isCreativeBanner(icon))throw Error('Faixa desconhecida.');
     const b=creativeBanners[icon],l=makeLayer('rect',h);
@@ -66,6 +75,7 @@ export const blankDesign=(height=1920)=>({version:1,height,layers:[]});
 export function creativeColorStops(l,activeOnly=false){
   const stops=l.fill?.stops||[];
   const base=activeOnly&&(l.fill?.kind==='solid'||l.type==='text')?stops.slice(0,1):stops;
+  if(l.type==='wave')return [...base,...waveParts(l.waveStyle).filter(k=>k!=='main').map(k=>l.waveFills?.[k])].filter(Boolean);
   return l.type==='banner'?[...base,l.glyphFill,...(bannerHasInterior(l.bannerStyle)?[l.interiorFill]:[])].filter(Boolean):base;
 }
 export function resolveDesign(design, company){
@@ -187,9 +197,14 @@ export function assertDesign(d){
   if(!d.layers.some(l=>!l.hidden&&l.type!=='text'))throw Error('Adicione pelo menos uma forma, imagem ou logo para criar a base PNG.');
   if(designBytes(d)>MAX_DESIGN_BYTES)throw Error('Modelo muito grande. Use imagens mais leves ou remova elementos.');
   for(const l of d.layers){
-    if(!['rect','ellipse','triangle','path','text','logo','image','icon','banner'].includes(l.type)||!Number.isFinite(l.x)||!Number.isFinite(l.y)||!(l.w>0)||!(l.h>0))throw Error('Elemento inválido.');
+    if(!['rect','ellipse','triangle','path','text','logo','image','icon','banner','wave'].includes(l.type)||!Number.isFinite(l.x)||!Number.isFinite(l.y)||!(l.w>0)||!(l.h>0))throw Error('Elemento inválido.');
     if(l.type==='icon'&&(!isCreativeIcon(l.icon)||!creativeIconStyles.includes(l.iconStyle)))throw Error('Ícone inválido.');
     if(l.type==='banner'&&(!isCreativeBanner(l.bannerStyle)||!isCreativeIcon(l.icon)||!['left','right'].includes(l.iconSide)||![l.glyphFill,l.interiorFill].every(s=>s&&/^#[0-9a-f]{6}$/i.test(s.color)&&paletteRoles.includes(s.role)&&Number.isFinite(s.alpha)&&s.alpha>=0&&s.alpha<=1)))throw Error('Faixa inválida.');
+    if(l.type==='wave'){
+      const validStop=s=>s&&/^#[0-9a-f]{6}$/i.test(s.color)&&paletteRoles.includes(s.role)&&Number.isFinite(s.alpha)&&s.alpha>=0&&s.alpha<=1;
+      const parts=waveParts(l.waveStyle).filter(k=>k!=='main');
+      if(!isCreativeWave(l.waveStyle)||!Number.isFinite(l.w)||!Number.isFinite(l.h)||!['solid','linear','radial'].includes(l.fill?.kind)||!Array.isArray(l.fill.stops)||l.fill.stops.length<1||l.fill.stops.length>8||!l.fill.stops.every(s=>validStop(s)&&Number.isFinite(s.offset)&&s.offset>=0&&s.offset<=1)||!Number.isFinite(l.fill.angle)||typeof l.waveFlipX!=='boolean'||typeof l.waveFlipY!=='boolean'||!l.waveFills||Object.keys(l.waveFills).length!==parts.length||!parts.every(k=>validStop(l.waveFills[k])))throw Error('Onda inválida.');
+    }
     if(l.type==='image'&&!isEmbeddedImage(l.src))throw Error('Imagem incorporada inválida.');
     if(l.type==='path'&&l.points.length<3)throw Error('Complete a forma vetorial com pelo menos três pontos.');
   }

@@ -107,7 +107,7 @@
    remain unchanged; only the insertion controls are reorganized. */
 .creative-element-library{display:flex;flex-direction:column;gap:12px;min-width:0}
 .creative-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.creative-element-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:#edf1f9}
+.creative-element-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:#edf1f9}
 .creative-element-tabs button{appearance:none;border:0;border-radius:7px;padding:8px 2px;min-width:0;font-size:10px;font-weight:750;line-height:1.2;color:#536582;background:transparent;cursor:pointer}
 .creative-element-tabs button[aria-pressed=true]{background:#fff;color:#001893;box-shadow:0 1px 4px #102d641a}
 .creative-element-grid,.creative-icon-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -146,3 +146,12 @@
 .logo-frame-editor input[type=range]{accent-color:#001893;padding:0!important}
 .logo-frame-value{font-weight:500;color:#65748b}
 .logo-frame-existing{margin-bottom:8px}
+
+/* Larger landscape previews show the curves and every independently colored band. */
+.creative-wave-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.creative-wave-tile{min-height:76px;padding:8px;align-items:stretch;text-align:left}
+.creative-wave-tile .creative-element-art{height:46px;width:100%;background:repeating-conic-gradient(#e5eaf2 0 25%,#fff 0 50%) 50%/10px 10px;border-radius:5px;overflow:hidden}
+.creative-wave-tile svg{width:100%;height:100%;display:block}
+.creative-wave-options{display:grid;gap:4px;margin:5px 0 10px}
+.creative-wave-color{margin-top:10px}
+@media(max-width:700px){.creative-wave-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
