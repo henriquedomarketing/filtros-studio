@@ -46,3 +46,14 @@
 .creative-shadow-toggle input{accent-color:#001893;width:16px;height:16px;flex:none}
 .creative-shadow-presets{margin-bottom:10px}
 .creative-shadow-controls{border:1px solid #e3e9f3;border-radius:10px;padding:4px 10px 8px;background:#fafbff}
+
+/* Live layer reordering. The floating card is outside both scroll containers. */
+.creative-layer-order{margin:6px 0}
+.creative-layer-order button:disabled{opacity:.38;cursor:not-allowed}
+.creative-inspector #creativeLayers{overscroll-behavior:contain;scrollbar-gutter:stable}
+.creative-layer[data-layer-kind="text"]+.creative-layer[data-layer-kind="base"]{margin-top:12px}
+.creative-layer-dragging{opacity:.28;border:1.5px dashed #315eff;background:#e7eeff}
+.creative-layer-ghost{position:fixed!important;z-index:2147483646;margin:0!important;box-sizing:border-box;pointer-events:none!important;opacity:1!important;background:#e7eeff!important;border:1.5px solid #315eff!important;box-shadow:0 7px 16px #102d6440;transform:scale(1.015);cursor:grabbing;overflow:hidden}
+.creative-layer-ghost *{pointer-events:none!important}
+.creative-layer-ghost-restricted{border-color:#b46a26!important}
+.creative-inspector #creativeLayerHint{min-height:28px;line-height:14px}
