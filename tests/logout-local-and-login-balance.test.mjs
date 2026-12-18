@@ -32,10 +32,11 @@ test('Sair remove a sessão do Safari mesmo com erro remoto, e guarda a decisão
   let rendered=false,called=false,scope;
   const api={auth:{signOut:async options=>{called=true;scope=options.scope;return {error:new Error('offline')}}}};
   const factory=new Function('SUPABASE_URL','localStorage','sessionStorage','api','app',
-    'stopCamera','clearCapturedPhoto','clearGalleryPhoto','render','resetSmartSession','clearSmartAdmin','smartThumbs','clearSmartThumb',
+    'stopCamera','clearCapturedPhoto','clearGalleryPhoto','render','resetSmartSession','clearSmartAdmin','smartThumbs','clearSmartThumb','filterImageLoads','filterImagePaths','clientCatalogRequest',
     storageHelpers+logoutImplementation+'return {logoutCurrentBrowser,wasExplicitlyLoggedOut,clearStoredAuthSession,setExplicitLogout}');
+  const loads=new Map([['f',{path:'old'}]]),paths=new Map([['f','old']]);
   const session=factory('https://imfgumnpbxhbrjlkiphf.supabase.co',local,tab,api,app,
-    ()=>{},()=>{},()=>{},()=>{rendered=true;},()=>{},()=>{},new Map(),()=>{});
+    ()=>{},()=>{},()=>{},()=>{rendered=true;},()=>{},()=>{},new Map(),()=>{},loads,paths,null);
   await session.logoutCurrentBrowser();
   assert.equal(called,true);
   assert.equal(scope,'local');
@@ -44,6 +45,7 @@ test('Sair remove a sessão do Safari mesmo com erro remoto, e guarda a decisão
   assert.equal(app.profile,null);
   assert.equal(app.company,null);
   assert.equal(app.filters.length,0);
+  assert.equal(loads.size,0);assert.equal(paths.size,0);
   assert.equal(local.has(tokenKey),false);
   assert.equal(local.has(tokenKey+'-code-verifier'),false);
   assert.equal(session.wasExplicitlyLoggedOut(),true);

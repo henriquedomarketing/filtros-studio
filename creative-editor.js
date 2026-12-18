@@ -51,7 +51,7 @@ const SHADOW_PRESETS={
   glow:{color:'#58a9ff',opacity:.95,blur:35,distance:0,angle:90}
 };
 
-export function mountCreativeEditor(root,{initial=null,company=null,logo=null,save,back,notify=()=>{}}={}){
+export function mountCreativeEditor(root,{initial=null,company=null,logo=null,save,back,notify=()=>{},saveMessage='Modelo salvo.'}={}){
   let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false,inlineEdit=null;
   const isCopy=!!company;
   keyboardController?.abort();
@@ -266,7 +266,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       if(act==='pen'){pen=true;points=[];selected=null;preview=false;$('creativePenTools').hidden=false;render();return}
       if(act==='finish-pen'||act==='cancel-pen'){endPen(act==='cancel-pen');return}
       if(act==='preview'){preview=!preview;b.textContent=preview?'Voltar a editar':'Prévia da empresa';$('creativeMode').textContent=preview?'Prévia · '+(company?.name||defaultCompany.name):'Fundo transparente';draw();return}
-      if(act==='save'){if(saving||importing)return;const d=data();if(!d.name||!d.category)throw Error('Informe nome e categoria.');assertDesign(doc);saving=true;b.disabled=true;try{await save(d);dirty=false;notify('Modelo salvo.')}finally{saving=false;b.disabled=false}return}
+      if(act==='save'){if(saving||importing)return;const d=data();if(!d.name||!d.category)throw Error('Informe nome e categoria.');assertDesign(doc);saving=true;b.disabled=true;try{await save(d);dirty=false;notify(saveMessage)}finally{saving=false;b.disabled=false}return}
       if(act==='export'){const c=document.createElement('canvas');await loadSmartFonts({layers:editableLayers(doc),fonts:[]});await prepareCreativeImages(doc);paintCreative(c,preview&&!isCopy?resolveDesign(doc,defaultCompany):doc,{logo,placeholder:false});const url=URL.createObjectURL(await canvasPNG(c));const a=document.createElement('a');a.href=url;a.download=(data().name||'filtro')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return}
       const l=current();if(!l)return;
       if(act==='banner-text'&&l.type==='banner'){

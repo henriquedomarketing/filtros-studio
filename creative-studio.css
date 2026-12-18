@@ -128,3 +128,6 @@
 .creative-element-library .creative-icon-grid+h4{margin-top:14px}
 .creative-banner-text{width:100%;margin:6px 0;font-size:11px}
 @media(max-width:700px){.creative-element-grid,.creative-icon-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.creative-banner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.creative-element-tabs button{font-size:12px}.creative-quick-grid .creative-element-tile{font-size:11px}}
+.client-refresh-filters{margin:14px auto 0;padding:8px 13px;border:1px solid #ffffff52;border-radius:10px;background:#ffffff15;color:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.creative-update-warning{border:1px solid #ead8aa;background:#fff8e6;border-radius:10px;padding:12px;color:#725507;font-size:13px;line-height:1.5}
+.creative-update-button{font-size:11px}
