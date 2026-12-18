@@ -72,18 +72,26 @@ export function roundedPathSegments(points,w,h,radius=0){
 }
 // The list shows the frontmost layers first, while the document is painted
 // back-to-front. Editable text lives above the PNG base in the client editor.
-export function reorderCreativeLayer(layers,id,targetId,placement='before'){
-  if(id===targetId||!['before','after'].includes(placement))return layers;
+// Slot positions refer to the top-to-bottom list with the moving row removed.
+export function moveCreativeLayerToSlot(layers,id,slot){
   const ordered=[...layers].reverse(),from=ordered.findIndex(l=>l.id===id);
-  if(from<0||!ordered.some(l=>l.id===targetId))return layers;
-  const [layer]=ordered.splice(from,1);
-  const target=ordered.findIndex(l=>l.id===targetId);
-  const textCount=ordered.filter(l=>l.type==='text').length;
+  if(from<0||!Number.isFinite(slot))return layers;
+  const [layer]=ordered.splice(from,1),textCount=ordered.filter(l=>l.type==='text').length;
   const min=layer.type==='text'?0:textCount,max=layer.type==='text'?textCount:ordered.length;
-  const to=clamp(target+(placement==='after'?1:0),min,max);
+  const to=clamp(Math.round(slot),min,max);
   if(to===from)return layers;
   ordered.splice(to,0,layer);
   return ordered.reverse();
+}
+export function reorderCreativeLayer(layers,id,targetId,placement='before'){
+  if(id===targetId||!['before','after'].includes(placement))return layers;
+  const ordered=[...layers].reverse().filter(l=>l.id!==id),target=ordered.findIndex(l=>l.id===targetId);
+  return target<0?layers:moveCreativeLayerToSlot(layers,id,target+(placement==='after'?1:0));
+}
+// Use the dragged card's center, excluding its own placeholder. The other
+// cards keep their relative order even while the placeholder moves.
+export function creativeLayerDropSlot(rows,id,y){
+  return rows.reduce((n,row)=>n+(row.id!==id&&y>=row.center?1:0),0);
 }
 export function editableLayers(design){
   return design.layers.filter(l=>l.type==='text'&&!l.hidden).map(l=>({id:l.id,text:l.text,x:l.x,y:l.y,width:l.w,size:l.size,font:l.font,weight:l.weight,color:l.fill.stops[0].color,align:l.align,lineHeight:1.15,stroke:0,strokeColor:'#000000',shadow:l.shadow===true,...(l.shadowSettings&&typeof l.shadowSettings==='object'?{shadowSettings:copy(l.shadowSettings)}:{}),italic:false,underline:false,strike:false,uppercase:false,canEdit:true,canMove:true,canResize:true}));
