@@ -1,9 +1,9 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-reference';
+import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-rectangle';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
-import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-reference';
-import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-reference';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-reference';
+import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-rectangle';
+import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-rectangle';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-rectangle';
 import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261218-font-metrics';
@@ -3798,7 +3798,7 @@ function companyModal(cid){
     ${!c?field('password','Senha inicial (mínimo 6 caracteres)','','password',true,6):''}
     <div class="branding-form-section">
       <strong>Identidade visual da empresa</strong>
-      <p>Envie a logo original em PNG no formato que tiver e ajuste-a dentro de um quadrado de 1080 × 1080. A imagem manterá a proporção original; você pode encaixá-la inteira ou recortar apenas se desejar. O visual do aplicativo mantém a identidade oficial do Filtros Studio.</p>
+      <p>Envie a logo original em PNG no formato que tiver e ajuste-a dentro de um retângulo de 1080 × 540. A imagem manterá a proporção original; você pode encaixá-la inteira ou recortar apenas se desejar. O visual do aplicativo mantém a identidade oficial do Filtros Studio.</p>
       ${logoInfo}
       <div class="field">
         <label for="companyLogo">Logo PNG — qualquer tamanho e proporção (máximo 2 MB)${c?' — opcional para substituir':''}</label>

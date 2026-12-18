@@ -1,5 +1,5 @@
 import {bannerGeometry,isCreativeBanner} from './creative-banners.js';
-import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon} from './creative-core.js?v=20261218-logo-square';
+import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon, LOGO_FRAME_WIDTH, LOGO_FRAME_HEIGHT} from './creative-core.js?v=20261218-logo-rectangle';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js?v=20261218-font-metrics';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;
@@ -69,13 +69,13 @@ function cachedImage(src){
 export async function prepareCreativeImages(d){
   await Promise.all(d.layers.filter(l=>l.type==='image'&&!l.hidden).map(l=>{const entry=cachedImage(l.src);if(!entry)throw Error('Imagem inválida.');return entry.promise}));
 }
-// Render a square, unmistakable guide in the exact area of a normalized logo.
+// Render a rectangular, unmistakable guide in the exact area of a normalized logo.
 export function paintCreativeLogoPlaceholder(ctx,l){
-  const b=fitBox(1080,1080,l.w,l.h),stroke=Math.min(6,b.w*.06);
+  const b=fitBox(LOGO_FRAME_WIDTH,LOGO_FRAME_HEIGHT,l.w,l.h),stroke=Math.min(6,b.h*.06);
   ctx.fillStyle='#224ab6';ctx.fillRect(b.x,b.y,b.w,b.h);
   ctx.strokeStyle='#a5c4ff';ctx.lineWidth=stroke;ctx.setLineDash([]);
   ctx.strokeRect(b.x+stroke/2,b.y+stroke/2,b.w-stroke,b.h-stroke);
-  ctx.fillStyle='#ffffff';ctx.font='bold '+Math.max(1,b.w*.23)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#ffffff';ctx.font='bold '+Math.max(1,Math.min(b.w*.23,b.h*.38))+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText('LOGO',b.x+b.w/2,b.y+b.h/2,b.w*.85);
 }
 export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=true}={}){

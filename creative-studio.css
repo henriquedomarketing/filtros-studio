@@ -136,7 +136,7 @@
 .logo-frame-editor{border:1px solid #dce4ef;border-radius:12px;background:#f8faff;padding:12px;margin:10px 0;min-width:0}
 .logo-frame-editor [hidden]{display:none!important}
 .logo-frame-editor [data-logo-status]{margin:4px 0 12px;font-size:12px;line-height:1.45}
-.logo-frame-preview{width:min(100%,252px);aspect-ratio:1;margin:0 auto;background:repeating-conic-gradient(#e1e6ee 0 25%,#fff 0 50%) 50%/16px 16px;border:1px solid #b8c6df;border-radius:10px;overflow:hidden}
+.logo-frame-preview{width:min(100%,352px);aspect-ratio:2/1;margin:0 auto;background:repeating-conic-gradient(#e1e6ee 0 25%,#fff 0 50%) 50%/16px 16px;border:1px solid #b8c6df;border-radius:10px;overflow:hidden}
 .logo-frame-preview canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .logo-frame-preview canvas:active{cursor:grabbing}
 .logo-frame-caption{text-align:center;color:#677a95;font-size:11px;margin:7px 0 13px}
