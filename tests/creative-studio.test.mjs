@@ -271,3 +271,60 @@ test('Renderização de ícones usa contornos vetoriais em vez de PNG branco ou 
     assert.equal(paths[4].ops[0][0],'path');assert.equal(fills[1][1],'evenodd');
   } finally{globalThis.Path2D=OldPath;globalThis.DOMMatrix=OldMatrix}
 });
+
+test('Biblioteca separa Stories e Feed e combina o formato com a categoria',async()=>{
+  const {creativeCategories,filterCreativeMasters,creativeLibraryToolbar}=await import('../creative-library.js');
+  const masters=[{name:'B1',category:'Bom dia',design:blankDesign(1920)},{name:'B2',category:'Bom dia',design:blankDesign(1350)},{name:'O1',category:'Ofertas',design:blankDesign(1920)}];
+  assert.deepEqual(creativeCategories(masters),['Bom dia','Ofertas']);
+  assert.deepEqual(filterCreativeMasters(masters,{format:'1920',category:'Bom dia'}).map(m=>m.name),['B1']);
+  assert.deepEqual(filterCreativeMasters(masters,{format:'1350',category:'Bom dia'}).map(m=>m.name),['B2']);
+  assert.deepEqual(filterCreativeMasters(masters,{format:'1350',category:'Ofertas'}),[]);
+  const html=creativeLibraryToolbar(masters,{format:'1920',category:'Bom dia'});
+  assert.match(html,/1080 × 1920 · 1/);assert.match(html,/1080 × 1350 · 1/);
+});
+test('Disponibilidade calcula apenas mudanças explícitas, respeitando dados faltantes e geração pendente',async()=>{
+  const {creativeAvailabilityRows,creativeAvailabilityChanges,creativeBrandRequirements}=await import('../creative-library.js');
+  const design=blankDesign();const shape=makeLayer('rect');shape.fill.stops[0].role='primary';design.layers.push(shape,makeLayer('logo'));
+  const master={id:'m',name:'Bom dia',published:true,design};
+  const companies=[{id:'a',name:'A',logo_path:'a/logo.png',creative_profile:{primary:'#ff0000'}},{id:'b',name:'B'},{id:'c',name:'C',logo_path:'c/logo.png',creative_profile:{primary:'#123456'}},{id:'d',name:'D',logo_path:'d/logo.png',creative_profile:{primary:'#123456'}}];
+  const rows=creativeAvailabilityRows(master,companies,[{company_id:'a',active:true},{company_id:'b',active:false}],['d']);
+  assert.equal(rows[0].selected,true);assert.equal(rows[1].disabled,false,'existing copies remain restorable even without profile');assert.equal(rows[2].disabled,false);assert.equal(rows[3].disabled,true);
+  assert.deepEqual(creativeAvailabilityChanges(rows,['a']),[]);
+  assert.deepEqual(creativeAvailabilityChanges(rows,['b','c','d']),[{companyId:'a',visible:false},{companyId:'b',visible:true},{companyId:'c',visible:true}]);
+  assert.match(creativeBrandRequirements(master,{logo_path:'logo.png'}),/cores/);
+  assert.match(creativeBrandRequirements(master,{}),/logotipo/);
+});
+test('Distribuir e ocultar filtros não apaga nem sobrescreve as cópias existentes',async()=>{
+  const {setCreativeCopyVisibility,setCreativeFutureAvailability}=await import('../creative-storage.js');
+  const design=blankDesign();const l=makeLayer('rect');l.fill.stops[0].role='primary';design.layers.push(l);
+  const master={id:'m1',name:'Modelo',category:'Bom dia',published:false,design};
+  const tables={
+    filters:[{id:'f1',company_id:'a',creative_master_id:'m1',category_id:'ca',active:true,name:'Nome personalizado',storage_path:'a/old.png',creative_design:{custom:true},sort_order:7},{id:'other',company_id:'b',creative_master_id:'other',active:true,name:'Outro',category_id:'cb',sort_order:4}],
+    categories:[{id:'ca',company_id:'a',name:'Bom dia'},{id:'cb',company_id:'b',name:'Bom dia'}],
+    companies:[{id:'a',name:'A'},{id:'b',name:'B',creative_profile:{primary:'#ff0000'}},{id:'c',name:'C'}],
+    creative_onboarding:[{company_id:'c',completed:false}],creative_masters:[master]
+  };
+  const mutations=[],uploads=[],api={from(table){
+    let op='read',payload,where=[],mode='list',lim=Infinity,ordering=null;
+    const q={select(){return q},eq(k,v){where.push([k,v]);return q},order(k,o){ordering=[k,o];return q},limit(n){lim=n;return q},single(){mode='single';return q},maybeSingle(){mode='single';return q},update(v){op='update';payload=v;return q},insert(v){op='insert';payload=v;return q},then(resolve,reject){
+      let rows=tables[table].filter(r=>where.every(([k,v])=>r[k]===v));
+      if(op==='update'){mutations.push({table,where,payload});rows.forEach(r=>Object.assign(r,payload))}
+      if(op==='insert'){mutations.push({table,payload});const row={id:'new'+tables[table].length,...payload};tables[table].push(row);rows=[row]}
+      if(ordering){const [k,o]=ordering;rows=[...rows].sort((a,b)=>(a[k]-b[k])*(o?.ascending===false?-1:1))}
+      rows=rows.slice(0,lim);return Promise.resolve({data:mode==='single'?rows[0]||null:rows,error:null}).then(resolve,reject);
+    }};return q;
+  },storage:{from(){return {upload(path){uploads.push(path);return Promise.resolve({error:null})},remove(){throw Error('Não deve remover cópias existentes')}}}}};
+  const original=structuredClone(tables.filters[0]);
+  assert.equal(await setCreativeCopyVisibility(api,master,'a',false),'hidden');
+  assert.deepEqual(tables.filters[0],{...original,active:false});
+  assert.equal(await setCreativeCopyVisibility(api,master,'a',true),'activated');
+  assert.deepEqual(tables.filters[0],original);assert.equal(uploads.length,0);
+  assert.ok(mutations.every(m=>m.table==='filters'&&Object.keys(m.payload).join(',')==='active'&&m.where.some(([k,v])=>k==='creative_master_id'&&v==='m1')));
+  assert.equal(await setCreativeCopyVisibility(api,master,'b',true,{renderArtifacts:async d=>{assert.equal(d.layers[0].fill.stops[0].color,'#ff0000');return {blob:new Blob(['png']),template:null}}}),'created');
+  const created=tables.filters.find(f=>f.company_id==='b'&&f.creative_master_id==='m1');
+  assert.equal(created.category_id,'cb');assert.equal(created.sort_order,5);assert.equal(created.active,true);assert.ok(uploads[0].startsWith('b/'));
+  assert.equal(await setCreativeCopyVisibility(api,master,'b',true),'unchanged');assert.equal(uploads.length,1);
+  await assert.rejects(setCreativeCopyVisibility(api,master,'c',true),/geração pendente/);
+  await setCreativeFutureAvailability(api,master.id,true);assert.equal(master.published,true);
+  assert.equal(tables.filters.find(f=>f.id==='other').active,true);
+});
