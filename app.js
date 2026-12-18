@@ -1,7 +1,8 @@
 import { mountCreativeEditor } from './creative-editor.js';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
 import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy } from './creative-storage.js';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility } from './creative-storage.js';
+import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
 
@@ -3390,16 +3391,73 @@ async function filterPreviewUrl(filter){
 
 /* Studio Criativo: admin-only library; does not load or generate for client sessions. */
 function creativeLibraryView(){
-  return header('CRIAÇÃO','Studio Criativo','Crie modelos mestres e distribua cópias somente aos próximos clientes cadastrados.',button('Novo modelo','creative-new'))+
+  return header('CRIAÇÃO','Studio Criativo','Crie modelos mestres e escolha quais empresas podem utilizá-los.',button('Novo modelo','creative-new'))+
     '<div class="card"><div class="toolbar"><h2>Biblioteca de modelos</h2><button class="btn" data-act="creative-refresh">Atualizar</button></div><div id="creativeLibrary"><p class="muted">Carregando modelos…</p></div></div>';
+}
+function renderCreativeLibrary(el,masters){
+  const preference=app.creativeLibraryFilters||(app.creativeLibraryFilters={format:masters.some(m=>m.design.height===1920)||!masters.length?'1920':'1350',category:''});
+  if(preference.category&&!creativeCategories(masters).includes(preference.category))preference.category='';
+  const visible=filterCreativeMasters(masters,preference);
+  el.innerHTML=creativeLibraryToolbar(masters,preference)+(visible.length?'<div class="creative-library">'+visible.map(m=>`<article class="creative-tile"><canvas data-creative-thumb="${escapeHtml(m.id)}"></canvas><h3>${escapeHtml(m.name)}</h3><p>${escapeHtml(m.category)} · ${m.published?'Novos clientes: sim':'Novos clientes: não'}</p><div class="actions"><button class="btn creative-availability-button" data-act="creative-availability" data-id="${escapeHtml(m.id)}">Disponibilidade</button>${action('creative-edit',m.id,'Editar')}${action('creative-duplicate',m.id,'Duplicar')}${action('creative-delete',m.id,'Excluir','danger')}</div></article>`).join('')+'</div>':'<div class="empty">'+(masters.length?'Nenhum modelo nesta categoria e formato.':'Nenhum modelo ainda. Crie seu primeiro modelo mestre.')+'</div>');
+  for(const tab of el.querySelectorAll('[data-format]'))tab.onclick=()=>{preference.format=tab.dataset.format;renderCreativeLibrary(el,masters)};
+  el.querySelector('[data-creative-category]').onchange=e=>{preference.category=e.target.value;renderCreativeLibrary(el,masters)};
+  for(const canvas of el.querySelectorAll('[data-creative-thumb]')){const m=visible.find(x=>x.id===canvas.dataset.creativeThumb);if(m)paintCreative(canvas,m.design)}
 }
 async function mountCreativeLibrary(){
   const el=$('creativeLibrary');if(!el)return;
   try{
     const masters=await listCreativeMasters(api);if(!el.isConnected)return;app.creativeMasters=masters;
-    el.innerHTML=masters.length?'<div class="creative-library">'+masters.map(m=>`<article class="creative-tile"><canvas data-creative-thumb="${escapeHtml(m.id)}"></canvas><h3>${escapeHtml(m.name)}</h3><p>${escapeHtml(m.category)} · ${m.design.height===1350?'Feed':'Stories'} · ${m.published?'Disponível':'Rascunho'}</p><div class="actions">${action('creative-edit',m.id,'Editar')}${action('creative-duplicate',m.id,'Duplicar')}${action('creative-delete',m.id,'Excluir','danger')}</div></article>`).join('')+'</div>':'<div class="empty">Nenhum modelo ainda. Crie seu primeiro modelo mestre.</div>';
-    for(const canvas of el.querySelectorAll('[data-creative-thumb]')){const m=masters.find(x=>x.id===canvas.dataset.creativeThumb);if(m)paintCreative(canvas,m.design)}
+    renderCreativeLibrary(el,masters);
   }catch(err){if(el.isConnected)el.textContent='Studio Criativo indisponível. Verifique a migração do banco: '+errorMessage(err)}
+}
+function showCreativeAvailability(data,message=''){
+  if(app.profile?.role!=='admin')return;
+  const {master,companies,copies,pending}=data,rows=creativeAvailabilityRows(master,companies,copies,pending);
+  openModal('Disponibilidade do modelo',creativeAvailabilityMarkup(master,rows),'creativeAvailabilityForm');
+  app.modal.availability={master,rows};
+  const form=$('creativeAvailabilityForm');wireCreativeAvailabilityForm(form);
+  if(message){const progress=form.querySelector('[data-availability-progress]');progress.hidden=false;progress.textContent=message;}
+}
+async function openCreativeAvailability(masterId){
+  if(app.profile?.role!=='admin'||app.creativeAvailabilityBusy)return;
+  const data=await getCreativeAvailability(api,masterId);
+  if(app.page==='creative'&&app.profile?.role==='admin')showCreativeAvailability(data);
+}
+async function validateCreativeMasterBase(design){
+  await prepareCreativeImages(design);
+  const canvas=document.createElement('canvas');paintCreative(canvas,design,{includeText:false,placeholder:true});
+  try{await validatePNG(new File([await canvasPNG(canvas)],'modelo.png',{type:'image/png'}));}
+  catch(error){throw Error('Este modelo não pode ser publicado: '+errorMessage(error)+' Ajuste a base da arte ou salve como rascunho.')}
+}
+async function saveCreativeAvailability(form){
+  if(app.profile?.role!=='admin'||app.creativeAvailabilityBusy||!app.modal?.availability)return;
+  const {master,rows}=app.modal.availability,values=new FormData(form),future=values.has('future');
+  const changes=creativeAvailabilityChanges(rows,values.getAll('company'));
+  const progress=form.querySelector('[data-availability-progress]');
+  const controls=[...form.querySelectorAll('button,input')].filter(c=>!c.disabled);
+  const report=message=>{progress.hidden=false;progress.textContent=message;};
+  const failures=[];let completed=0,futureChanged=false;
+  app.creativeAvailabilityBusy=true;controls.forEach(c=>c.disabled=true);
+  try{
+    if(future&&!master.published)await validateCreativeMasterBase(master.design);
+    for(const [i,change] of changes.entries()){
+      const name=rows.find(r=>r.id===change.companyId)?.name||'Empresa';
+      report('Aplicando '+(i+1)+' de '+changes.length+' · '+name+'…');
+      try{await setCreativeCopyVisibility(api,master,change.companyId,change.visible,{validatePNG});completed++}
+      catch(error){failures.push(name+': '+errorMessage(error))}
+    }
+    if(future!==master.published){
+      try{await setCreativeFutureAvailability(api,master.id,future);futureChanged=true;}
+      catch(error){failures.push('Novos cadastros: '+errorMessage(error))}
+    }
+    if(failures.length){
+      const message=completed+' empresa(s) atualizada(s). '+(futureChanged?'Novos cadastros atualizados. ':'')+'Não foi possível concluir: '+failures.join(' • ');
+      const fresh=await getCreativeAvailability(api,master.id);
+      showCreativeAvailability(fresh,message);toast('Parte da disponibilidade não foi salva. Confira os detalhes.');return;
+    }
+    app.modal=null;await loadData();toast(changes.length||futureChanged?'Disponibilidade salva.':'Nenhuma alteração na disponibilidade.');
+  }catch(error){if(form.isConnected)report(errorMessage(error));else toast(errorMessage(error));}
+  finally{app.creativeAvailabilityBusy=false;controls.forEach(c=>{if(c.isConnected)c.disabled=false})}
 }
 function creativeEditorView(){return '<div id="creativeEditor"></div>'}
 async function openCreativePage(record=null,filter=null,duplicate=false){
@@ -3428,13 +3486,7 @@ function mountCreativePage(){
       clearSmartThumb(d.filter.id);app.creativeDraft=null;app.creativeEditor=null;app.page='filters';await loadData();
     }else{
       // Prevent an unusable published master from blocking the next onboarding.
-      if(data.published){
-        await prepareCreativeImages(data.design);
-        const canvas=document.createElement('canvas');
-        paintCreative(canvas,data.design,{includeText:false,placeholder:true});
-        try{await validatePNG(new File([await canvasPNG(canvas)],'modelo.png',{type:'image/png'}));}
-        catch(error){throw Error('Este modelo não pode ser publicado: '+errorMessage(error)+' Ajuste a base da arte ou salve como rascunho.')}
-      }
+      if(data.published)await validateCreativeMasterBase(data.design);
       d.record=await saveCreativeMaster(api,d.record,data);d.initial=d.record;
     }
   }});
@@ -3619,7 +3671,7 @@ async function manager(body){
 }
 function openModal(title,body,formId){app.modal={title,content:body,formId};render();}
 function clearFilterDraftUrl(){if(app.filterDraftUrl){URL.revokeObjectURL(app.filterDraftUrl);app.filterDraftUrl=null;}}
-function closeModal(){clearFilterDraftUrl();clearFilterBatch();app.modal=null;render();}
+function closeModal(){if(app.creativeAvailabilityBusy)return;clearFilterDraftUrl();clearFilterBatch();app.modal=null;render();}
 // Sem mensalidade, o cliente é gratuito/isento. Não criar vencimento nem cobrança.
 function clientBillingFromForm(values){
   const amountText=String(values.monthly_fee??'').trim().replace(',','.');
@@ -4089,6 +4141,7 @@ function hydrateBrandLogos(){
 }
 
 async function handleForm(event){event.preventDefault();const form=event.target;
+  if(form.id==='creativeAvailabilityForm')return saveCreativeAvailability(form);
   if(form.id==='passwordRecoveryForm'){
     const button=form.querySelector('button[type=submit]');
     if(button)button.disabled=true;
@@ -4505,11 +4558,12 @@ function filterNumberClickCapture(event){
   event.preventDefault();event.stopImmediatePropagation();filterHoldConsumed=false;
 }
 
-async function click(event){const target=event.target.closest('[data-act],[data-nav]');if(!target)return;if(target.dataset.nav){navigate(target.dataset.nav);return;}const act=target.dataset.act,uid=target.dataset.id;try{if(act.startsWith('creative-')){
+async function click(event){const target=event.target.closest('[data-act],[data-nav]');if(!target)return;if(app.creativeAvailabilityBusy)return;if(target.dataset.nav){navigate(target.dataset.nav);return;}const act=target.dataset.act,uid=target.dataset.id;try{if(act.startsWith('creative-')){
   if(app.profile?.role!=='admin')return;
   const record=app.creativeMasters?.find(m=>m.id===uid);
   if(act==='creative-new')await openCreativePage();
   if(act==='creative-edit'&&record)await openCreativePage(record);
+  if(act==='creative-availability'&&record)await openCreativeAvailability(record.id);
   if(act==='creative-duplicate'&&record)await openCreativePage(record,null,true);
   if(act==='creative-delete'&&record&&confirm('Excluir modelo mestre? As cópias dos clientes permanecerão intactas.')){await deleteCreativeMaster(api,record.id);await mountCreativeLibrary();}
   if(act==='creative-refresh')await mountCreativeLibrary();
