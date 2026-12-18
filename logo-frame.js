@@ -1,5 +1,5 @@
 // One square for every customer, independent of the original image ratio.
-import {readCreativeImage,canvasPNG} from './creative-render.js?v=20261218-logo-square';
+import {readCreativeImage,canvasPNG} from './creative-render.js?v=20261218-logo-reference';
 export const LOGO_FRAME_SIZE=1080;
 const limit=(v,min,max,fallback=0)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;
 export function logoFrameGeometry(iw,ih,{mode='contain',zoom=100,x=0,y=0}={}){
