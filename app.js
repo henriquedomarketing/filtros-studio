@@ -2,7 +2,7 @@ import {filterChanges,catalogChanged} from './filter-sync.js';
 import { mountCreativeEditor } from './creative-editor.js';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
 import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy } from './creative-storage.js';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js';
 import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
@@ -3530,16 +3530,35 @@ async function openCreativePage(record=null,filter=null,duplicate=false){
 }
 function mountCreativePage(){
   const d=app.creativeDraft,el=$('creativeEditor');if(!d||!el)return;
-  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,saveMessage:d.filter?'Filtro individual salvo.':'Modelo mestre salvo. Na biblioteca, use Atualizar clientes para aplicar às cópias existentes.',back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async data=>{
+  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,saveMessage:d.filter?'Filtro individual salvo.':'Modelo salvo.',back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async (data,report)=>{
     if(app.profile?.role!=='admin')throw Error('Acesso exclusivo do administrador.');
     if(d.filter){
       await updateCreativeCopy(api,d.filter,data,d.logo,{validatePNG});
       if(app.images.has(d.filter.id)){URL.revokeObjectURL(app.images.get(d.filter.id));app.images.delete(d.filter.id)}
       clearSmartThumb(d.filter.id);app.creativeDraft=null;app.creativeEditor=null;app.page='filters';await loadData();
     }else{
-      // Prevent an unusable published master from blocking the next onboarding.
-      if(data.published)await validateCreativeMasterBase(data.design);
-      d.record=await saveCreativeMaster(api,d.record,data);d.initial=d.record;
+      // Existing assigned filters follow the master when it is saved. Hidden
+      // copies, unrelated filters and future-only availability remain untouched.
+      app.creativeAvailabilityBusy=true;
+      try{
+        report('Verificando modelo…');
+        const existing=d.record?await listCreativeUpdateTargets(api,d.record.id):null;
+        if(data.published||existing?.copies.some(f=>f.active===true))await validateCreativeMasterBase(data.design);
+        report('Salvando modelo…');
+        d.record=await saveCreativeMaster(api,d.record,data);d.initial=d.record;
+        const result=await syncVisibleCreativeCopies(api,d.record,existing?.copies||[],{
+          validatePNG,
+          notify:(i,total,row)=>report('Atualizando '+i+' de '+total+' · '+companyName(row.company_id)+'…'),
+          onUpdated:row=>{invalidateFilterImage(row.id);clearSmartThumb(row.id)}
+        });
+        // The admin preview uses the same filter records as the client camera.
+        const refreshed=await api.from('filters').select('*').order('sort_order');
+        if(refreshed.error)throw Error('Modelo salvo, mas não foi possível recarregar os filtros. Atualize o painel.');
+        replaceFilterData(refreshed.data||[]);
+        const message='Modelo salvo. '+result.updated+' cliente(s) atualizado(s).';
+        if(result.failures.length)throw Error(message+' Não foi possível atualizar: '+result.failures.map(f=>companyName(f.record.company_id)+' ('+f.message+')').join(' • ')+'. Clique em Salvar modelo para tentar novamente.');
+        return message;
+      }finally{app.creativeAvailabilityBusy=false}
     }
   }});
 }
@@ -4681,6 +4700,10 @@ async function click(event){const target=event.target.closest('[data-act],[data-
   const co=app.companies.find(c=>c.id===app.adminTest.companyId);
   const ca=app.categories.find(c=>c.id===app.adminTest.categoryId&&c.company_id===co?.id);
   if(!co||!ca)return toast('Selecione uma empresa e categoria válidas.');
+  const latest=await api.from('filters').select('*').order('sort_order');
+  if(latest.error)throw latest.error;
+  replaceFilterData(latest.data||[]);
+  if(app.page!=='test-filters'||app.profile?.role!=='admin')return;
   app.adminTest.active=true;
   resetCameraSession(ca.id);
   return;

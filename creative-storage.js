@@ -89,7 +89,7 @@ export async function runCreativeJob(api,companyId,{validatePNG,notify=()=>{}}={
   check(await api.from('creative_onboarding').update({completed:true}).eq('company_id',companyId).eq('completed',false));
   return generated;
 }
-export async function updateCreativeCopy(api,record,data,logo,{validatePNG,renderArtifacts=creativeArtifacts,preserveName=false,expectedMasterId=null}={}){
+export async function updateCreativeCopy(api,record,data,logo,{validatePNG,renderArtifacts=creativeArtifacts,preserveName=false,expectedMasterId=null,requireVisible=false}={}){
   const previousPath=record.storage_path;
   const {blob,template}=await renderArtifacts(data.design,logo);
   if(validatePNG)await validatePNG(new File([blob],'filtro.png',{type:'image/png'}));
@@ -97,6 +97,7 @@ export async function updateCreativeCopy(api,record,data,logo,{validatePNG,rende
   check(await api.storage.from('company-filters').upload(path,blob,{contentType:'image/png',upsert:false}));
   let q=api.from('filters').update({...(preserveName?{}:{name:data.name}),storage_path:path,smart_template:template,creative_design:data.design}).eq('id',record.id).eq('company_id',record.company_id).eq('storage_path',previousPath);
   if(expectedMasterId)q=q.eq('creative_master_id',expectedMasterId);
+  if(requireVisible)q=q.eq('active',true);
   const r=await q.select('id').single();
   if(r.error||!r.data){await api.storage.from('company-filters').remove([path]);throw r.error||Error('Filtro alterado por outra sessão.')}
   try{await api.storage.from('company-filters').remove([previousPath])}catch(error){console.warn('PNG anterior precisa de limpeza.',error)}
@@ -111,14 +112,32 @@ export async function listCreativeUpdateTargets(api,masterId){
   ]);
   return {master:check(m),companies:check(c)||[],copies:check(f)||[]};
 }
-export async function updateLinkedCreativeCopy(api,master,reviewed,{validatePNG,renderArtifacts,readLogo=readCreativeImage}={}){
-  const current=check(await api.from('filters').select('id,company_id,storage_path,creative_master_id').eq('id',reviewed.id).eq('company_id',reviewed.company_id).eq('creative_master_id',master.id).maybeSingle());
-  if(!current||current.storage_path!==reviewed.storage_path)throw Error('Cópia alterada por outra sessão. Abra a lista novamente.');
+export async function updateLinkedCreativeCopy(api,master,reviewed,{validatePNG,renderArtifacts,readLogo=readCreativeImage,requireVisible=false}={}){
+  const current=check(await api.from('filters').select('id,company_id,storage_path,creative_master_id,active').eq('id',reviewed.id).eq('company_id',reviewed.company_id).eq('creative_master_id',master.id).maybeSingle());
+  if(!current||current.storage_path!==reviewed.storage_path)throw Error('Cópia alterada por outra sessão. Salve novamente para atualizar.');
+  if(requireVisible&&!current.active)return false;
   const company=check(await api.from('companies').select('*').eq('id',current.company_id).single());
   const blocker=creativeBrandRequirements(master,company);if(blocker)throw Error(blocker+' em Clientes → Editar.');
   const needsLogo=master.design.layers.some(l=>l.type==='logo'&&!l.hidden);
   const logo=needsLogo?await readLogo(check(await api.storage.from('company-filters').download(company.logo_path))):null;
   const design=resolveDesign(master.design,company);
-  await updateCreativeCopy(api,current,{design},logo,{validatePNG,renderArtifacts,preserveName:true,expectedMasterId:master.id});
+  await updateCreativeCopy(api,current,{design},logo,{validatePNG,renderArtifacts,preserveName:true,expectedMasterId:master.id,requireVisible});
+  return true;
 }
 
+
+// Saving a master republishes only its assigned (visible) client copies.
+// Do not create missing copies or reactivate hidden ones. Each replacement
+// is independently safe; failures are returned to the administrator.
+export async function syncVisibleCreativeCopies(api,master,copies,{notify=()=>{},onUpdated=()=>{},...options}={}){
+  const targets=copies.filter(f=>f.creative_master_id===master.id&&f.active===true);
+  const failures=[];let updated=0,skipped=0;
+  for(const [i,record] of targets.entries()){
+    notify(i+1,targets.length,record);
+    try{
+      const changed=await updateLinkedCreativeCopy(api,master,record,{...options,requireVisible:true});
+      if(changed){updated++;onUpdated(record)}else skipped++;
+    }catch(error){failures.push({record,message:error?.message||'Não foi possível atualizar o filtro.'})}
+  }
+  return {updated,skipped,failures,total:targets.length};
+}
