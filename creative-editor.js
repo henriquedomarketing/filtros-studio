@@ -1,7 +1,7 @@
 import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
 import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops} from './creative-core.js';
-import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
-import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js';
+import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261218-font-metrics';
+import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js?v=20261218-font-metrics';
 import {editableLayers} from './creative-core.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

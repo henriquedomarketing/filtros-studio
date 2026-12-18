@@ -1,13 +1,16 @@
 // Independent editable-filter layers. No auth/storage writes in this module.
-import {SMART_FONT_CATALOG, SMART_FONT_SAMPLE} from './smart-font-catalog.js?v=20261216-v3';
+import {SMART_FONT_CATALOG, SMART_FONT_SAMPLE, SMART_FONT_ASCENT} from './smart-font-catalog.js?v=20261218-font-metrics';
 export {SMART_FONT_CATALOG, SMART_FONT_SAMPLE};
 export const SMART_FONTS=['Arial','Georgia',...SMART_FONT_CATALOG.map(f=>f.name)];
 const catalogByName=new Map(SMART_FONT_CATALOG.map(f=>[f.name,f]));
 export function smartFontStyle(name,weight){
-  const def=catalogByName.get(name);
-  if(!def)return {family:name==='Arial'?'Arial, "FS-arimo"':name==='Georgia'?'Georgia, "FS-libre-baskerville"':'"'+name+'"',weight:String(weight||400),hosted:false};
+  // Prefer the same shipped font on every OS; native Arial/Georgia have
+  // different metrics and are not guaranteed to be installed on a phone.
+  const alias=name==='Arial'?'Arimo':name==='Georgia'?'Libre Baskerville':name;
+  const def=catalogByName.get(alias);
+  if(!def)return {family:'"'+name+'"',weight:String(weight||400),hosted:false};
   const target=Number(weight||def.weight);
-  return {family:'"'+def.family+'"',weight:String(target),hosted:true};
+  return {family:'"'+def.family+'"',weight:String(target),hosted:true,ascent:SMART_FONT_ASCENT[def.family]};
 }
 export function smartFontDefaultWeight(name){return String(catalogByName.get(name)?.weight||400);}
 
@@ -77,12 +80,23 @@ export function wrapSmartText(ctx,l){
   return lines.slice(0,30);
 }
 export function smartBounds(ctx,l){const lines=wrapSmartText(ctx,l),width=Math.min(l.width,Math.max(l.size*.65,...lines.map(x=>ctx.measureText(x).width)));return {left:l.x+(l.align==='center'?(l.width-width)/2:l.align==='right'?l.width-width:0),top:l.y,width,height:Math.max(l.size,lines.length*l.size*l.lineHeight),lines};}
+// Use an explicit alphabetic baseline in document pixels. Browser-specific
+// interpretations of 'top' used different ascent tables for the same font.
+// In the user's Open Sans title the difference is ~0.304em (96px at 315px).
+export function smartBaselineOffset(ctx,l){
+  const style=smartFontStyle(l.font,l.weight);
+  if(Number.isFinite(style.ascent))return style.ascent*l.size;
+  // Imported fonts are not in the shipped metrics table. Anchor to a stable
+  // reference glyph, not the text being edited or the native em-box ascent.
+  const cap=ctx.measureText('H').actualBoundingBoxAscent;
+  return Number.isFinite(cap)&&cap>0?cap+l.size*.05:l.size*.8;
+}
 export function drawSmartLayers(ctx,template,skipId=null){
   if(!template)return;
-  for(const l of template.layers){if(l.id===skipId||!l.text)continue;ctx.save();ctx.font=fontString(l);const b=smartBounds(ctx,l);ctx.textBaseline='top';ctx.textAlign=l.align;ctx.fillStyle=l.color;ctx.lineJoin='round';const x=l.x+(l.align==='center'?l.width/2:l.align==='right'?l.width:0);
+  for(const l of template.layers){if(l.id===skipId||!l.text)continue;ctx.save();ctx.font=fontString(l);ctx.textBaseline='alphabetic';const b=smartBounds(ctx,l);const baseline=smartBaselineOffset(ctx,l);ctx.textAlign=l.align;ctx.fillStyle=l.color;ctx.lineJoin='round';const x=l.x+(l.align==='center'?l.width/2:l.align==='right'?l.width:0);
     if(l.shadow===true){const s=textShadowGeometry(l.shadowSettings);ctx.shadowColor=s.rgba;ctx.shadowBlur=s.blur;ctx.shadowOffsetX=s.x;ctx.shadowOffsetY=s.y}
-    b.lines.forEach((line,i)=>{const y=l.y+i*l.size*l.lineHeight;if(l.stroke){ctx.lineWidth=l.stroke;ctx.strokeStyle=l.strokeColor;ctx.strokeText(line,x,y)}ctx.fillText(line,x,y);
-      if((l.underline||l.strike)&&line){const width=ctx.measureText(line).width,left=x-(l.align==='center'?width/2:l.align==='right'?width:0),thickness=Math.max(1,l.size*.045);if(l.underline)ctx.fillRect(left,y+l.size*.94,width,thickness);if(l.strike)ctx.fillRect(left,y+l.size*.49,width,thickness);}
+    b.lines.forEach((line,i)=>{const top=l.y+i*l.size*l.lineHeight,y=top+baseline;if(l.stroke){ctx.lineWidth=l.stroke;ctx.strokeStyle=l.strokeColor;ctx.strokeText(line,x,y)}ctx.fillText(line,x,y);
+      if((l.underline||l.strike)&&line){const width=ctx.measureText(line).width,left=x-(l.align==='center'?width/2:l.align==='right'?width:0),thickness=Math.max(1,l.size*.045);if(l.underline)ctx.fillRect(left,y+l.size*.08,width,thickness);if(l.strike)ctx.fillRect(left,y-l.size*.30,width,thickness);}
     });ctx.restore();}
 }
 // A second tap must be on the same text, near the first tap.
