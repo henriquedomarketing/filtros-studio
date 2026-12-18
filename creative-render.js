@@ -1,4 +1,4 @@
-import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments} from './creative-core.js';
+import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon} from './creative-core.js';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;
@@ -27,6 +27,19 @@ function traceRoundedPath(ctx,points,l){
   }
   ctx.closePath();
 }
+// Combine contours with the even-odd rule for real transparent cutouts.
+// Transform the vector (not the context) so gradients remain in layer coordinates.
+export function paintCreativeIcon(ctx,l){
+  if(!isCreativeIcon(l.icon))return;
+  const glyph=new Path2D(creativeIcons[l.icon].path),unit=new Path2D();
+  if(l.iconStyle==='badge'){
+    unit.arc(12,12,12,0,Math.PI*2);unit.closePath();
+    unit.addPath(glyph,new DOMMatrix([.62,0,0,.62,4.56,4.56]));
+  }else unit.addPath(glyph);
+  const size=Math.min(l.w,l.h),scale=size/24,path=new Path2D();
+  path.addPath(unit,new DOMMatrix([scale,0,0,scale,(l.w-size)/2,(l.h-size)/2]));
+  ctx.fill(path,'evenodd');
+}
 const embeddedImages=new Map(), renderVersions=new WeakMap();
 function cachedImage(src){
   if(!isEmbeddedImage(src))return null;
@@ -51,6 +64,7 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
     else if(l.type==='ellipse'){ctx.ellipse(l.w/2,l.h/2,l.w/2,l.h/2,0,0,Math.PI*2);ctx.fill()}
     else if(l.type==='triangle'){traceRoundedPath(ctx,[{x:.5,y:0},{x:1,y:1},{x:0,y:1}],l);ctx.fill()}
     else if(l.type==='path'&&l.points.length){traceRoundedPath(ctx,l.points,l);ctx.fill()}
+    else if(l.type==='icon'){paintCreativeIcon(ctx,l)}
     else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
     else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){ctx.strokeStyle='#8290ad';ctx.lineWidth=4;ctx.setLineDash([12,10]);ctx.strokeRect(0,0,l.w,l.h);ctx.fillStyle='#8290ad';ctx.font='32px Arial';ctx.textAlign='center';ctx.fillText('LOGO',l.w/2,l.h/2)}}
     ctx.restore();
