@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, createTextTapTracker, normalizeTextShadow, textShadowGeometry, textShadowCss, SMART_FONTS} from '../smart-filters.js';
+import {smartLayer, normalizeSmartTemplate, cloneSmartTemplate, drawSmartLayers, wrapSmartText, createSmartLayerEditor, createTextTapTracker, normalizeTextShadow, textShadowGeometry, textShadowCss, SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartBaselineOffset} from '../smart-filters.js';
 const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../smart-filters.css',import.meta.url),'utf8');
 const template=(h=1920,layers=[smartLayer('Oferta')])=>({version:1,height:h,layers,fonts:[]});
@@ -9,7 +9,7 @@ const mockCtx=()=>({font:'',calls:[],measureText(t){return {width:[...t].length*
 test('PNG antigo não ganha camadas ou muda de formato',()=>{assert.equal(normalizeSmartTemplate(null),null);assert.equal(cloneSmartTemplate(null,1350),null);assert.equal(normalizeSmartTemplate({version:2,layers:[],height:1920}),null);});
 test('Stories e Feed mudam a posição proporcional sem alterar o original',()=>{const original=template(1920,[smartLayer('Oferta',{y:960})]);const out=cloneSmartTemplate(original,1350);assert.equal(out.height,1350);assert.equal(out.layers[0].y,675);out.layers[0].text='Outra oferta';assert.equal(original.layers[0].text,'Oferta');});
 test('validação de camadas restringe cor, fontes, limites e permissões',()=>{const t=template(1350,[smartLayer('X',{font:'<script>',color:'url()',size:999,stroke:-1,width:99999,canEdit:'true',canMove:false,canResize:true})]);const l=normalizeSmartTemplate(t).layers[0];assert.equal(l.size,500);assert.equal(l.width,1080);assert.equal(l.stroke,0);assert.equal(l.color,'#ffffff');assert.equal(l.font,'Montserrat');assert.equal(l.canEdit,false);assert.equal(l.canMove,false);assert.equal(l.canResize,true);assert.ok(SMART_FONTS.length>=26)});
-test('quebra de linha e alinhamento são os mesmos no canvas de preview e exportação',()=>{const ctx=mockCtx(),l=smartLayer('Gol 2020\nR$ 45.900',{x:90,y:120,width:900,size:80,font:'Arial',align:'center',lineHeight:1.25});assert.deepEqual(wrapSmartText(ctx,l),['Gol 2020','R$ 45.900']);drawSmartLayers(ctx,template(1350,[l]));assert.deepEqual(ctx.calls,[['Gol 2020',540,120],['R$ 45.900',540,220]]);});
+test('quebra de linha e alinhamento são os mesmos no canvas de preview e exportação',()=>{const ctx=mockCtx(),l=smartLayer('Gol 2020\nR$ 45.900',{x:90,y:120,width:900,size:80,font:'Arial',align:'center',lineHeight:1.25});assert.deepEqual(wrapSmartText(ctx,l),['Gol 2020','R$ 45.900']);drawSmartLayers(ctx,template(1350,[l]));const baseline=80*smartFontStyle('Arial','700').ascent;assert.deepEqual(ctx.calls,[['Gol 2020',540,120+baseline],['R$ 45.900',540,220+baseline]]);assert.equal(ctx.textBaseline,'alphabetic');});
 test('integração preserva câmera e enquadramento e exporta textos depois do PNG',()=>{
   const finish=src.slice(src.indexOf('async function finishPhotoFraming()'),src.indexOf('const PHOTO_TEXT_FONTS'));
   assert.ok(finish.indexOf('drawFramedSource(ctx,source')<finish.indexOf('ctx.drawImage(overlay'));
@@ -142,4 +142,35 @@ test('Configuração de sombra permanece depois de normalizar e clonar o templat
   assert.deepEqual(model.layers[0].shadowSettings,settings);
   model.layers[0].shadowSettings.blur=40;
   assert.equal(original.layers[0].shadowSettings.blur,0);
+});
+
+test('O modelo B-5 possui a mesma coordenada de texto em motores que usam ascensores diferentes',()=>{
+  const title=smartLayer('BOM',{font:'Open Sans',size:314.5962542486405,weight:'700',x:100,y:107,width:880});
+  const body=smartLayer('Toda nossa equipe já esta pronta para te ajudar!',{font:'Arial',size:63.32363036739316,weight:'700',y:1657});
+  const model=template(1920,[title,body]);
+  const desktop=mockCtx(),mobile=mockCtx();
+  desktop.measureText=t=>({width:t.length*20,fontBoundingBoxAscent:240,actualBoundingBoxAscent:225});
+  mobile.measureText=t=>({width:t.length*20,fontBoundingBoxAscent:336,actualBoundingBoxAscent:225});
+  drawSmartLayers(desktop,model);drawSmartLayers(mobile,model);
+  assert.deepEqual(desktop.calls,mobile.calls);
+  assert.equal(desktop.textBaseline,'alphabetic');assert.equal(mobile.textBaseline,'alphabetic');
+  assert.ok(Math.abs(desktop.calls[0][2]-(107+314.5962542486405*1567/2048))<.001);
+  assert.equal(title.y,107);assert.equal(body.y,1657);
+});
+test('Todas as fontes oferecidas usam métricas tipográficas portáteis, inclusive aliases',()=>{
+  for(const f of SMART_FONT_CATALOG){
+    const style=smartFontStyle(f.name,f.weight);assert.equal(style.hosted,true);
+    assert.ok(Number.isFinite(style.ascent)&&style.ascent>0&&style.ascent<2,f.name);
+  }
+  assert.equal(smartFontStyle('Arial','700').family,'"FS-arimo"');
+  assert.equal(smartFontStyle('Georgia','700').family,'"FS-libre-baskerville"');
+  const l=smartLayer('Custom',{font:'FSFont_123',size:80});
+  assert.equal(smartBaselineOffset({measureText:()=>({actualBoundingBoxAscent:55,fontBoundingBoxAscent:90})},l),59);
+  assert.equal(smartBaselineOffset({measureText:()=>({actualBoundingBoxAscent:55,fontBoundingBoxAscent:75})},l),59);
+});
+test('Câmera, editor e exportação usam a mesma revisão do renderizador de texto',()=>{
+  for(const path of ['app.js','creative-editor.js','creative-render.js']){
+    const code=readFileSync(new URL('../'+path,import.meta.url),'utf8');
+    assert.match(code,/smart-filters\.js\?v=20261218-font-metrics/);
+  }
 });
