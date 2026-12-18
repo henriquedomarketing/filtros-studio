@@ -59,3 +59,31 @@ export function wireCreativeAvailabilityForm(form){
   for(const check of checks)check.onchange=update;
   update();
 }
+
+// Unlike availability, replacement starts with all companies unchecked.
+// Only companies with an existing linked copy appear, including hidden copies.
+export function creativeUpdateRows(master,companies,copies){
+  const byCompany=new Map(companies.map(c=>[c.id,c]));
+  return copies.filter(f=>f.creative_master_id===master.id&&byCompany.has(f.company_id)).map(f=>{
+    const company=byCompany.get(f.company_id),blocker=creativeBrandRequirements(master,company);
+    return {id:f.company_id,name:company.name,record:f,disabled:!!blocker,status:blocker||(f.active?'Visível':'Oculto')};
+  }).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+}
+export function creativeUpdateSelection(rows,selected){
+  const ids=new Set(selected);return rows.filter(r=>!r.disabled&&ids.has(r.id));
+}
+export function creativeUpdateMarkup(master,rows){
+  return '<form class="form creative-availability-form" id="creativeUpdateForm"><p>Atualize as cópias existentes de <strong>'+esc(master.name)+'</strong> com o modelo mestre salvo e a identidade visual de cada empresa.</p>'+
+    '<p class="creative-update-warning">A arte e os textos das cópias selecionadas serão substituídos, incluindo ajustes individuais. Nome, categoria, ordem e disponibilidade serão mantidos. As empresas não selecionadas permanecem intactas.</p>'+
+    '<div class="creative-availability-head"><strong>Empresas com este filtro</strong><button type="button" class="btn" data-availability-all>Marcar todas</button><button type="button" class="btn" data-availability-none>Desmarcar</button></div>'+
+    '<label class="creative-field">Buscar empresa<input type="search" data-availability-search placeholder="Nome da empresa"></label>'+
+    '<div class="creative-availability-list">'+(rows.length?rows.map(row=>'<label class="creative-availability-row" data-company-row data-company-name="'+esc(row.name.toLocaleLowerCase('pt-BR'))+'"><input type="checkbox" name="company" value="'+esc(row.id)+'" '+(row.disabled?'disabled':'')+'><span><strong>'+esc(row.name)+'</strong><small>'+esc(row.status)+'</small></span></label>').join(''):'<p class="muted">Nenhuma empresa recebeu este filtro ainda. Use Disponibilidade para distribuir novas cópias.</p>')+'</div>'+
+    '<p class="creative-availability-count" data-availability-count aria-live="polite"></p><label class="creative-check"><input type="checkbox" name="confirmReplace" required> Confirmo a substituição das artes e dos textos nas cópias selecionadas.</label>'+
+    '<p role="status" class="creative-availability-progress" data-availability-progress hidden></p><div class="form-actions"><button type="button" class="btn" data-act="close-modal" data-availability-cancel>Cancelar</button><button type="submit" class="btn btn-primary" data-update-submit disabled>Atualizar selecionadas</button></div></form>';
+}
+export function wireCreativeUpdateForm(form){
+  wireCreativeAvailabilityForm(form);
+  const submit=form.querySelector('[data-update-submit]'),confirm=form.querySelector('[name=confirmReplace]');
+  const update=()=>{submit.disabled=!confirm.checked||!Array.from(form.querySelectorAll('[name=company]')).some(c=>c.checked&&!c.disabled)};
+  form.addEventListener('change',update);form.addEventListener('click',update);update();
+}

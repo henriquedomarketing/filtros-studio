@@ -89,12 +89,36 @@ export async function runCreativeJob(api,companyId,{validatePNG,notify=()=>{}}={
   check(await api.from('creative_onboarding').update({completed:true}).eq('company_id',companyId).eq('completed',false));
   return generated;
 }
-export async function updateCreativeCopy(api,record,data,logo,{validatePNG}={}){
-  const {blob,template}=await creativeArtifacts(data.design,logo);
+export async function updateCreativeCopy(api,record,data,logo,{validatePNG,renderArtifacts=creativeArtifacts,preserveName=false,expectedMasterId=null}={}){
+  const previousPath=record.storage_path;
+  const {blob,template}=await renderArtifacts(data.design,logo);
   if(validatePNG)await validatePNG(new File([blob],'filtro.png',{type:'image/png'}));
   const path=record.company_id+'/'+crypto.randomUUID()+'.png';
   check(await api.storage.from('company-filters').upload(path,blob,{contentType:'image/png',upsert:false}));
-  const r=await api.from('filters').update({name:data.name,storage_path:path,smart_template:template,creative_design:data.design}).eq('id',record.id).eq('company_id',record.company_id).eq('storage_path',record.storage_path).select('id').single();
+  let q=api.from('filters').update({...(preserveName?{}:{name:data.name}),storage_path:path,smart_template:template,creative_design:data.design}).eq('id',record.id).eq('company_id',record.company_id).eq('storage_path',previousPath);
+  if(expectedMasterId)q=q.eq('creative_master_id',expectedMasterId);
+  const r=await q.select('id').single();
   if(r.error||!r.data){await api.storage.from('company-filters').remove([path]);throw r.error||Error('Filtro alterado por outra sessão.')}
-  await api.storage.from('company-filters').remove([record.storage_path]);
+  try{await api.storage.from('company-filters').remove([previousPath])}catch(error){console.warn('PNG anterior precisa de limpeza.',error)}
 }
+// Explicitly requested replacement of one existing linked copy only.
+// Keep its ID, name, category, order, visibility and customer association.
+export async function listCreativeUpdateTargets(api,masterId){
+  const [m,c,f]=await Promise.all([
+    api.from('creative_masters').select('*').eq('id',masterId).single(),
+    api.from('companies').select('id,name,phone,logo_path,creative_profile,active,access_paused').order('name'),
+    api.from('filters').select('id,company_id,active,storage_path,name,creative_master_id').eq('creative_master_id',masterId)
+  ]);
+  return {master:check(m),companies:check(c)||[],copies:check(f)||[]};
+}
+export async function updateLinkedCreativeCopy(api,master,reviewed,{validatePNG,renderArtifacts,readLogo=readCreativeImage}={}){
+  const current=check(await api.from('filters').select('id,company_id,storage_path,creative_master_id').eq('id',reviewed.id).eq('company_id',reviewed.company_id).eq('creative_master_id',master.id).maybeSingle());
+  if(!current||current.storage_path!==reviewed.storage_path)throw Error('Cópia alterada por outra sessão. Abra a lista novamente.');
+  const company=check(await api.from('companies').select('*').eq('id',current.company_id).single());
+  const blocker=creativeBrandRequirements(master,company);if(blocker)throw Error(blocker+' em Clientes → Editar.');
+  const needsLogo=master.design.layers.some(l=>l.type==='logo'&&!l.hidden);
+  const logo=needsLogo?await readLogo(check(await api.storage.from('company-filters').download(company.logo_path))):null;
+  const design=resolveDesign(master.design,company);
+  await updateCreativeCopy(api,current,{design},logo,{validatePNG,renderArtifacts,preserveName:true,expectedMasterId:master.id});
+}
+

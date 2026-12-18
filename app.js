@@ -1,8 +1,9 @@
+import {filterChanges,catalogChanged} from './filter-sync.js';
 import { mountCreativeEditor } from './creative-editor.js';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
 import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility } from './creative-storage.js';
-import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm} from './creative-library.js';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy } from './creative-storage.js';
+import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261216-v3';
 
@@ -439,7 +440,7 @@ function clientCategories(){
     <div class="client-home-heading">
       <div class="client-home-heading-copy">
         <h1>Bem-vindo!</h1>
-        <p>Escolha uma categoria, selecione seu filtro e crie fotos para suas redes sociais.</p>
+        <p>Escolha uma categoria, selecione seu filtro e crie fotos para suas redes sociais.</p><button class="client-refresh-filters" type="button" data-act="client-refresh-filters">↻ Atualizar filtros</button>
       </div>
     </div>
     <div class="client-category-grid">${app.categories.map(c=>{
@@ -3381,11 +3382,24 @@ function mountCameraSmart(filter,height){
 function mountFramingSmart(){
   const d=app.framingDraft,stage=$('framingStage');if(d?.smartTemplate&&stage)app.smartStage=createSmartLayerEditor(stage,d.smartTemplate,{original:d.originalSmart});
 }
-const smartThumbs=new Map();
+const smartThumbs=new Map(),filterImageLoads=new Map(),filterImagePaths=new Map();
+function invalidateFilterImage(fid){
+  filterImageLoads.delete(fid);filterImagePaths.delete(fid);
+  if(app.images.has(fid)){URL.revokeObjectURL(app.images.get(fid));app.images.delete(fid)}
+}
+function replaceFilterData(next){
+  const changed=filterChanges(app.filters,next);
+  for(const fid of changed.image)invalidateFilterImage(fid);
+  for(const fid of changed.preview){clearSmartThumb(fid);app.smartSessions?.delete(fid)}
+  app.filters=next;
+}
 function clearSmartThumb(fid){const p=smartThumbs.get(fid);if(p){p.then(url=>URL.revokeObjectURL(url)).catch(()=>{});smartThumbs.delete(fid);}}
 async function filterPreviewUrl(filter){
   const model=smartTemplateOf(filter);if(!model)return mediaUrl(filter);
-  if(!smartThumbs.has(filter.id)){smartThumbs.set(filter.id,(async()=>URL.createObjectURL(await smartComposite(await mediaUrl(filter),model)))().catch(e=>{smartThumbs.delete(filter.id);throw e}));}
+  if(!smartThumbs.has(filter.id)){
+    const pending=(async()=>URL.createObjectURL(await smartComposite(await mediaUrl(filter),model)))().catch(e=>{if(smartThumbs.get(filter.id)===pending)smartThumbs.delete(filter.id);throw e});
+    smartThumbs.set(filter.id,pending);
+  }
   return smartThumbs.get(filter.id);
 }
 
@@ -3398,7 +3412,7 @@ function renderCreativeLibrary(el,masters){
   const preference=app.creativeLibraryFilters||(app.creativeLibraryFilters={format:masters.some(m=>m.design.height===1920)||!masters.length?'1920':'1350',category:''});
   if(preference.category&&!creativeCategories(masters).includes(preference.category))preference.category='';
   const visible=filterCreativeMasters(masters,preference);
-  el.innerHTML=creativeLibraryToolbar(masters,preference)+(visible.length?'<div class="creative-library">'+visible.map(m=>`<article class="creative-tile"><canvas data-creative-thumb="${escapeHtml(m.id)}"></canvas><h3>${escapeHtml(m.name)}</h3><p>${escapeHtml(m.category)} · ${m.published?'Novos clientes: sim':'Novos clientes: não'}</p><div class="actions"><button class="btn creative-availability-button" data-act="creative-availability" data-id="${escapeHtml(m.id)}">Disponibilidade</button>${action('creative-edit',m.id,'Editar')}${action('creative-duplicate',m.id,'Duplicar')}${action('creative-delete',m.id,'Excluir','danger')}</div></article>`).join('')+'</div>':'<div class="empty">'+(masters.length?'Nenhum modelo nesta categoria e formato.':'Nenhum modelo ainda. Crie seu primeiro modelo mestre.')+'</div>');
+  el.innerHTML=creativeLibraryToolbar(masters,preference)+(visible.length?'<div class="creative-library">'+visible.map(m=>`<article class="creative-tile"><canvas data-creative-thumb="${escapeHtml(m.id)}"></canvas><h3>${escapeHtml(m.name)}</h3><p>${escapeHtml(m.category)} · ${m.published?'Novos clientes: sim':'Novos clientes: não'}</p><div class="actions"><button class="btn creative-availability-button" data-act="creative-availability" data-id="${escapeHtml(m.id)}">Disponibilidade</button><button class="btn creative-update-button" data-act="creative-update-clients" data-id="${escapeHtml(m.id)}">Atualizar clientes</button>${action('creative-edit',m.id,'Editar')}${action('creative-duplicate',m.id,'Duplicar')}${action('creative-delete',m.id,'Excluir','danger')}</div></article>`).join('')+'</div>':'<div class="empty">'+(masters.length?'Nenhum modelo nesta categoria e formato.':'Nenhum modelo ainda. Crie seu primeiro modelo mestre.')+'</div>');
   for(const tab of el.querySelectorAll('[data-format]'))tab.onclick=()=>{preference.format=tab.dataset.format;renderCreativeLibrary(el,masters)};
   el.querySelector('[data-creative-category]').onchange=e=>{preference.category=e.target.value;renderCreativeLibrary(el,masters)};
   for(const canvas of el.querySelectorAll('[data-creative-thumb]')){const m=visible.find(x=>x.id===canvas.dataset.creativeThumb);if(m)paintCreative(canvas,m.design)}
@@ -3422,6 +3436,44 @@ async function openCreativeAvailability(masterId){
   if(app.profile?.role!=='admin'||app.creativeAvailabilityBusy)return;
   const data=await getCreativeAvailability(api,masterId);
   if(app.page==='creative'&&app.profile?.role==='admin')showCreativeAvailability(data);
+}
+// This separate, opt-in operation replaces the design only for checked copies.
+function showCreativeUpdate(data,message=''){
+  if(app.profile?.role!=='admin')return;
+  const {master,companies,copies}=data,rows=creativeUpdateRows(master,companies,copies);
+  openModal('Atualizar filtros dos clientes',creativeUpdateMarkup(master,rows),'creativeUpdateForm');
+  app.modal.creativeUpdate={master,rows};
+  const form=$('creativeUpdateForm');wireCreativeUpdateForm(form);
+  if(message){const progress=form.querySelector('[data-availability-progress]');progress.hidden=false;progress.textContent=message;}
+}
+async function openCreativeUpdate(masterId){
+  if(app.profile?.role!=='admin'||app.creativeAvailabilityBusy)return;
+  const data=await listCreativeUpdateTargets(api,masterId);
+  if(app.page==='creative'&&app.profile?.role==='admin')showCreativeUpdate(data);
+}
+async function saveCreativeUpdate(form){
+  if(app.profile?.role!=='admin'||app.creativeAvailabilityBusy||!app.modal?.creativeUpdate)return;
+  const {master,rows}=app.modal.creativeUpdate,v=new FormData(form),selected=creativeUpdateSelection(rows,v.getAll('company'));
+  if(!selected.length||!v.has('confirmReplace'))return;
+  const progress=form.querySelector('[data-availability-progress]');
+  const report=message=>{progress.hidden=false;progress.textContent=message;};
+  const controls=[...form.querySelectorAll('button,input')].filter(c=>!c.disabled),failures=[];
+  app.creativeAvailabilityBusy=true;controls.forEach(c=>c.disabled=true);
+  let completed=0;
+  try{
+    await validateCreativeMasterBase(master.design);
+    for(const [i,row] of selected.entries()){
+      report('Atualizando '+(i+1)+' de '+selected.length+' · '+row.name+'…');
+      try{await updateLinkedCreativeCopy(api,master,row.record,{validatePNG});invalidateFilterImage(row.record.id);clearSmartThumb(row.record.id);completed++}
+      catch(error){failures.push(row.name+': '+errorMessage(error))}
+    }
+    if(failures.length){
+      const fresh=await listCreativeUpdateTargets(api,master.id);
+      showCreativeUpdate(fresh,completed+' cliente(s) atualizado(s). Não foi possível concluir: '+failures.join(' • '));return;
+    }
+    app.modal=null;await loadData();toast(completed+' cliente(s) atualizado(s).');
+  }catch(error){if(form.isConnected)report(errorMessage(error));else toast(errorMessage(error))}
+  finally{app.creativeAvailabilityBusy=false;controls.forEach(c=>{if(c.isConnected)c.disabled=false})}
 }
 async function validateCreativeMasterBase(design){
   await prepareCreativeImages(design);
@@ -3478,7 +3530,7 @@ async function openCreativePage(record=null,filter=null,duplicate=false){
 }
 function mountCreativePage(){
   const d=app.creativeDraft,el=$('creativeEditor');if(!d||!el)return;
-  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async data=>{
+  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,saveMessage:d.filter?'Filtro individual salvo.':'Modelo mestre salvo. Na biblioteca, use Atualizar clientes para aplicar às cópias existentes.',back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async data=>{
     if(app.profile?.role!=='admin')throw Error('Acesso exclusivo do administrador.');
     if(d.filter){
       await updateCreativeCopy(api,d.filter,data,d.logo,{validatePNG});
@@ -3573,12 +3625,12 @@ async function loadData(){
       api.from('app_settings').select('*')
     ]);
     for(const result of [a,b,c,d,settings])if(result.error)throw result.error;
-    app.companies=a.data;app.categories=b.data;app.filters=c.data;app.invoices=d.data;
+    app.companies=a.data;app.categories=b.data;replaceFilterData(c.data);app.invoices=d.data;
     app.settings=Object.fromEntries(settings.data.map(item=>[item.key,item.value]));
     app.page=['categories','camera'].includes(app.page)?'dashboard':app.page;
   }else{
     app.company=null;
-    app.categories=[];app.filters=[];
+    app.categories=[];
     const support=api.from('app_settings').select('value').eq('key','branding').maybeSingle();
     const company=profile.company_id
       ?api.from('companies').select('*').eq('id',profile.company_id).maybeSingle()
@@ -3595,13 +3647,46 @@ async function loadData(){
       ]);
       if(cats.error)throw cats.error;
       if(filters.error)throw filters.error;
-      app.categories=cats.data;app.filters=filters.data;
-    }
+      app.categories=cats.data;replaceFilterData(filters.data);
+    }else replaceFilterData([]);
     app.page='categories';
   }
   render();
 }
 async function refresh(){await loadData();toast('Dados atualizados.');}
+// Refresh on return to the app and before opening a category. Never interrupt
+// an active photo, framing draft or intelligent-text edit in the camera.
+let clientCatalogRequest=null;
+function refreshClientCatalog(){
+  const user=app.user,companyId=app.profile?.company_id;
+  if(!user||app.profile?.role!=='client'||!companyId)return Promise.resolve(false);
+  if(clientCatalogRequest?.user===user)return clientCatalogRequest.promise;
+  const request={user,promise:null};
+  request.promise=(async()=>{
+    const [co,cats,filters]=await Promise.all([
+      api.from('companies').select('*').eq('id',companyId).maybeSingle(),
+      api.from('categories').select('*').eq('company_id',companyId).order('sort_order').order('created_at'),
+      api.from('filters').select('id,company_id,category_id,name,storage_path,sort_order,active,smart_template').eq('company_id',companyId).eq('active',true).order('sort_order')
+    ]);
+    for(const r of [co,cats,filters])if(r.error)throw r.error;
+    if(app.user!==user||app.profile?.company_id!==companyId)return false;
+    const enabled=co.data?.active&&!co.data?.access_paused;
+    const nextCats=enabled?cats.data||[]:[],nextFilters=enabled?filters.data||[]:[];
+    const changed=catalogChanged(app.categories,app.filters,nextCats,nextFilters)||JSON.stringify(app.company)!==JSON.stringify(co.data);
+    app.company=co.data;app.categories=nextCats;replaceFilterData(nextFilters);
+    if(!enabled&&app.page==='camera'){stopCamera();clearGalleryPhoto();resetSmartSession();app.selectedCategory=null;app.selectedFilter=null;app.page='categories';render();}
+    else if(changed&&app.page==='categories')render();
+    return true;
+  })().finally(()=>{if(clientCatalogRequest===request)clientCatalogRequest=null});
+  clientCatalogRequest=request;return request.promise;
+}
+function refreshClientHome(){
+  if(document.visibilityState==='visible'&&app.page==='categories'&&app.profile?.role==='client')void refreshClientCatalog().catch(()=>{});
+}
+document.addEventListener('visibilitychange',refreshClientHome);
+window.addEventListener('pageshow',refreshClientHome);
+window.addEventListener('focus',refreshClientHome);
+setInterval(refreshClientHome,30000);
 async function init(){
   // O link de recuperação tem prioridade sobre o logout local e o painel normal.
   if(passwordRecoveryActive){
@@ -4142,6 +4227,7 @@ function hydrateBrandLogos(){
 
 async function handleForm(event){event.preventDefault();const form=event.target;
   if(form.id==='creativeAvailabilityForm')return saveCreativeAvailability(form);
+  if(form.id==='creativeUpdateForm')return saveCreativeUpdate(form);
   if(form.id==='passwordRecoveryForm'){
     const button=form.querySelector('button[type=submit]');
     if(button)button.disabled=true;
@@ -4192,7 +4278,20 @@ async function handleForm(event){event.preventDefault();const form=event.target;
     }
   }
 }if(form.id==='categoryForm'){const p={company_id:values.company_id,name:values.name.trim()};const q=app.modal.recordId?api.from('categories').update(p).eq('id',app.modal.recordId):api.from('categories').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='invoiceForm'){const p={company_id:values.company_id,amount:Number(values.amount),due_date:values.due_date,status:values.status,paid_at:values.status==='paid'?new Date().toISOString():null,notes:values.notes||null};const q=app.modal.recordId?api.from('invoices').update(p).eq('id',app.modal.recordId):api.from('invoices').insert(p);const {error}=await q;if(error)throw error;}if(form.id==='filterForm')await filterUpload(form);if(form.id==='editFilterForm')await saveFilterChanges(form);if(form.id==='passwordForm')await manager({action:'reset_password',company_id:app.modal.recordId,password:values.password});if(form.id==='settingsForm'){const support=String(values.supportWhatsapp||'').trim();const digits=support.replace(/\D/g,'');if(support&&!(digits.length===10||digits.length===11||digits.length===12&&digits.startsWith('55')||digits.length===13&&digits.startsWith('55')))throw new Error('Informe um WhatsApp com DDD válido, como (44) 99999-9999.');const branding={...app.settings.branding,appName:values.appName,supportWhatsapp:support};const {error}=await api.from('app_settings').upsert({key:'branding',value:branding});if(error)throw error;}clearFilterDraftUrl();clearFilterBatch();app.modal=null;await loadData();toast('Alterações salvas com sucesso.');}catch(error){toast(errorMessage(error))}finally{if(button?.isConnected)button.disabled=false;}}
-async function mediaUrl(filter){if(app.images.has(filter.id))return app.images.get(filter.id);const {data,error}=await api.storage.from('company-filters').download(filter.storage_path);if(error)throw error;const uri=URL.createObjectURL(data);app.images.set(filter.id,uri);return uri;}
+async function mediaUrl(filter){
+  const fid=filter.id,path=filter.storage_path;
+  if(app.images.has(fid)&&filterImagePaths.get(fid)===path)return app.images.get(fid);
+  const prior=filterImageLoads.get(fid);if(prior?.path===path)return prior.promise;
+  invalidateFilterImage(fid);
+  const entry={path,promise:null};
+  entry.promise=(async()=>{
+    const {data,error}=await api.storage.from('company-filters').download(path);
+    if(error)throw error;
+    if(filterImageLoads.get(fid)!==entry)throw Error('Filtro atualizado. Tente novamente.');
+    const uri=URL.createObjectURL(data);app.images.set(fid,uri);filterImagePaths.set(fid,path);return uri;
+  })().finally(()=>{if(filterImageLoads.get(fid)===entry)filterImageLoads.delete(fid)});
+  filterImageLoads.set(fid,entry);return entry.promise;
+}
 async function hydrateImages(){const imgs=document.querySelectorAll('[data-img]');for(const element of imgs){const filter=app.filters.find(f=>f.id===element.dataset.img);if(!filter)continue;filterPreviewUrl(filter).then(url=>{if(element.isConnected&&element.dataset.img===filter.id)element.src=url}).catch(()=>{if(element.isConnected)element.alt='PNG indisponível';});}}
 async function startCamera(facing='environment'){
   const video=$('cameraVideo');
@@ -4485,7 +4584,7 @@ async function logoutCurrentBrowser(){
   clearStoredAuthSession();
   app.adminTest.active=false;
   stopCamera();clearCapturedPhoto();clearGalleryPhoto();
-  app.images.forEach(url=>URL.revokeObjectURL(url));app.images.clear();
+  app.images.forEach(url=>URL.revokeObjectURL(url));app.images.clear();filterImageLoads.clear();filterImagePaths.clear();clientCatalogRequest=null;
   app.user=null;app.profile=null;app.company=null;
   app.companies=[];app.categories=[];app.filters=[];app.invoices=[];
   app.settings={};app.modal=null;app.selectedCategory=null;app.selectedFilter=null;
@@ -4564,6 +4663,7 @@ async function click(event){const target=event.target.closest('[data-act],[data-
   if(act==='creative-new')await openCreativePage();
   if(act==='creative-edit'&&record)await openCreativePage(record);
   if(act==='creative-availability'&&record)await openCreativeAvailability(record.id);
+  if(act==='creative-update-clients'&&record)await openCreativeUpdate(record.id);
   if(act==='creative-duplicate'&&record)await openCreativePage(record,null,true);
   if(act==='creative-delete'&&record&&confirm('Excluir modelo mestre? As cópias dos clientes permanecerão intactas.')){await deleteCreativeMaster(api,record.id);await mountCreativeLibrary();}
   if(act==='creative-refresh')await mountCreativeLibrary();
@@ -4586,6 +4686,7 @@ async function click(event){const target=event.target.closest('[data-act],[data-
   return;
 }if(act==='exit-admin-test'){exitAdminTest();return;}
 if(act==='open-client-menu'){setClientCameraMenu(true);return;}if(act==='close-client-menu'){setClientCameraMenu(false);return;}if(act==='client-switch-category'){
+  if(app.profile?.role==='client')await refreshClientCatalog();
   const next=app.categories.find(c=>c.id===uid);
   if(!next||(app.adminTest.active&&next.company_id!==app.adminTest.companyId))return;
   if(app.selectedCategory===uid){setClientCameraMenu(false);return;}
@@ -4633,7 +4734,7 @@ if(act==='open-client-menu'){setClientCameraMenu(true);return;}if(act==='close-c
   if(removed.error)toast('Filtro excluído, mas o PNG antigo precisa de limpeza no Storage.');
   await loadData();
   return;
-}if(act==='remove-invoice'){if(confirm('Excluir esta cobrança?')){const {error}=await api.from('invoices').delete().eq('id',uid);if(error)throw error;await refresh();}return;}if(act==='toggle-paid'){const invoice=app.invoices.find(i=>i.id===uid);const paid=invoice.status!=='paid';const {error}=await api.from('invoices').update({status:paid?'paid':'pending',paid_at:paid?new Date().toISOString():null}).eq('id',uid);if(error)throw error;await refresh();return;}if(act==='open-category'){if(app.categories.some(c=>c.id===uid))resetCameraSession(uid);return;}if(act==='back-categories'){navigate('categories');return;}if(act==='choose-filter'){
+}if(act==='remove-invoice'){if(confirm('Excluir esta cobrança?')){const {error}=await api.from('invoices').delete().eq('id',uid);if(error)throw error;await refresh();}return;}if(act==='toggle-paid'){const invoice=app.invoices.find(i=>i.id===uid);const paid=invoice.status!=='paid';const {error}=await api.from('invoices').update({status:paid?'paid':'pending',paid_at:paid?new Date().toISOString():null}).eq('id',uid);if(error)throw error;await refresh();return;}if(act==='client-refresh-filters'){if(app.profile?.role==='client'){await refreshClientCatalog();toast('Filtros atualizados.')}return;}if(act==='open-category'){if(app.profile?.role==='client')await refreshClientCatalog();if(app.categories.some(c=>c.id===uid))resetCameraSession(uid);else toast('Categoria indisponível.');return;}if(act==='back-categories'){navigate('categories');refreshClientHome();return;}if(act==='choose-filter'){
   const f=app.filters.find(x=>x.id===uid);
   if(!f||f.category_id!==app.selectedCategory||
      (app.adminTest.active&&f.company_id!==app.adminTest.companyId))return;
