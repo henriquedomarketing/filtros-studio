@@ -1,3 +1,4 @@
+import {creativeColorStops} from './creative-core.js';
 // Pure helpers shared by the production library and the local demonstration.
 export const creativeFormats = [
   {value:'1920',label:'Stories',dimensions:'1080 × 1920'},
@@ -19,7 +20,7 @@ export function creativeLibraryToolbar(masters,filters){
 export function creativeBrandRequirements(master,company){
   const layers=master.design.layers.filter(l=>!l.hidden),profile=company.creative_profile||{};
   if(layers.some(l=>l.type==='logo')&&!company.logo_path&&!company.logo)return 'Cadastre o logotipo';
-  const roles=new Set(layers.filter(l=>!['logo','image'].includes(l.type)).flatMap(l=>((l.fill?.kind==='solid'||l.type==='text'?l.fill?.stops?.slice(0,1):l.fill?.stops)||[]).map(s=>s.role)));
+  const roles=new Set(layers.filter(l=>!['logo','image'].includes(l.type)).flatMap(l=>creativeColorStops(l,true).map(s=>s.role)));
   if([...roles].some(role=>['primary','secondary','neutral'].includes(role)&&!/^#[0-9a-f]{6}$/i.test(profile[role]||'')))return 'Cadastre as cores da empresa';
   return '';
 }

@@ -1,4 +1,5 @@
-import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon} from './creative-core.js';
+import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
+import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops} from './creative-core.js';
 import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js';
 import {editableLayers} from './creative-core.js';
@@ -9,7 +10,34 @@ const field=(name,label,value,type='number',limits='')=>'<label class="creative-
 const select=(name,label,values,value)=>'<label class="creative-field">'+label+'<select data-prop="'+name+'">'+opt(values,value)+'</select></label>';
 const btn=(action,text,title='')=>'<button type="button" class="btn" data-creative="'+action+'" title="'+esc(title||text)+'">'+text+'</button>';
 const textAlignTools=active=>'<div class="creative-text-format"><span class="creative-format-label">Alinhamento do texto</span><div class="creative-align-group" role="group" aria-label="Alinhamento do texto">'+[['left','Esquerda'],['center','Centro'],['right','Direita']].map(([value,label])=>'<button type="button" class="creative-align-button" data-creative="align-'+value+'" title="Alinhar à '+(value==='center'?'parte central':label.toLowerCase())+'" aria-pressed="'+(value===active)+'"><span class="creative-align-icon '+value+'" aria-hidden="true"><i></i><i></i><i></i></span><span>'+label+'</span></button>').join('')+'</div></div>';
-const iconLibrary=()=>'<details class="creative-icon-library"><summary>Ícones de contato</summary><div class="creative-icon-grid">'+Object.entries(creativeIcons).map(([key,{label,path}])=>'<button type="button" class="btn creative-icon-button" title="Adicionar '+esc(label)+'" data-creative="icon-'+key+'"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="creative-icon-mask-'+key+'" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/><path d="'+path+'" fill="black" fill-rule="evenodd" transform="translate(4.56 4.56) scale(.62)"/></mask></defs><circle cx="12" cy="12" r="12" fill="currentColor" mask="url(#creative-icon-mask-'+key+')"/></svg><span>'+esc(label)+'</span></button>').join('')+'</div></details>';
+const tile=(action,label,graphic,extra='')=>'<button type="button" class="creative-element-tile '+extra+'" title="Adicionar '+esc(label)+'" data-creative="'+action+'"><span class="creative-element-art" aria-hidden="true">'+graphic+'</span><span>'+esc(label)+'</span></button>';
+const basicArt={
+  rect:'<rect x="3" y="5" width="26" height="22" rx="2" fill="currentColor"/>',
+  ellipse:'<circle cx="16" cy="16" r="12" fill="currentColor"/>',
+  triangle:'<path d="M16 3L30 27H2Z" fill="currentColor"/>',
+  pen:'<path d="M5 27L9 15 23 3 29 9 17 23Z M5 27L15 21M19 7L25 13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>',
+  text:'<path d="M4 5H28M16 5V27M9 27H23M4 5V10M28 5V10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+  logo:'<rect x="3" y="3" width="26" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="4 3"/><path d="M10 10V22H22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  image:'<rect x="3" y="4" width="26" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="11" cy="11" r="3" fill="currentColor"/><path d="M4 25L13 16 18 21 22 16 28 22V26H4Z" fill="currentColor"/>'
+};
+const basicTile=(key,label)=>tile(key,label,'<svg viewBox="0 0 32 32">'+basicArt[key]+'</svg>');
+const iconTile=([key,{label,path}])=>tile('icon-'+key,label,'<svg viewBox="0 0 24 24"><defs><mask id="creative-icon-mask-'+key+'" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/><path d="'+path+'" fill="black" fill-rule="evenodd" transform="translate(4.56 4.56) scale(.62)"/></mask></defs><circle cx="12" cy="12" r="12" fill="currentColor" mask="url(#creative-icon-mask-'+key+')"/></svg>','creative-icon-button');
+export function bannerThumbnail(key){
+  const b=creativeBanners[key],g=bannerGeometry(key,280,42,b.side);
+  const glyphColor=b.glyph==='#001893'?'currentColor':b.glyph;
+  return '<svg viewBox="0 0 280 42" aria-hidden="true">'+
+    '<path d="'+g.outer+' '+g.inside+'" fill="currentColor" fill-rule="evenodd"/>'+
+    (g.inside&&b.insideAlpha?'<path d="'+g.inside+'" fill="'+b.inside+'"/>':'')+
+    '<path d="'+creativeIcons[b.icon].path+'" transform="translate('+g.glyph.x+' '+g.glyph.y+') scale('+g.glyph.size/24+')" fill="'+glyphColor+'" fill-rule="evenodd"/></svg>';
+}
+export function creativeElementLibrary(){
+  const tabs=[['shapes','Formas'],['banners','Barras'],['icons','Ícones']];
+  const groups=[['Contato e redes',['phone','location','whatsapp','instagram','facebook','tiktok','email','website','search','link','chat','directions']],['Comércio e utilidades',Object.keys(creativeIcons).filter(k=>!['phone','location','whatsapp','instagram','facebook','tiktok','email','website','search','link','chat','directions'].includes(k))]];
+  return '<section class="creative-element-library" aria-label="Biblioteca de elementos"><div class="creative-quick-grid">'+basicTile('text','Texto')+basicTile('logo','Logo')+basicTile('image','Imagem')+'</div><div class="creative-element-tabs" role="group" aria-label="Tipo de elemento">'+tabs.map(([key,label])=>'<button type="button" data-element-tab="'+key+'" aria-pressed="'+(key==='shapes')+'">'+label+'</button>').join('')+'</div>'+
+    '<div data-element-panel="shapes" class="creative-element-grid">'+basicTile('rect','Retângulo')+basicTile('ellipse','Círculo')+basicTile('triangle','Triângulo')+basicTile('pen','Caneta')+'</div>'+
+    '<div data-element-panel="banners" class="creative-banner-grid" hidden>'+Object.entries(creativeBanners).map(([key,b])=>tile('banner-'+key,b.label,bannerThumbnail(key),'creative-banner-tile')).join('')+'</div>'+
+    '<div data-element-panel="icons" hidden>'+groups.map(([name,keys])=>'<h4>'+name+'</h4><div class="creative-icon-grid">'+keys.map(k=>iconTile([k,creativeIcons[k]])).join('')+'</div>').join('')+'</div></section>';
+}
 const defaultCompany={name:'Empresa exemplo',phone:'(44) 99999-0000',creative_profile:{primary:'#CF273B',secondary:'#172239',neutral:'#FFFFFF',whatsapp:'(44) 99999-0000',address:'Rua Exemplo, 100',instagram:'@empresa',facebook:'@empresa',tiktok:''}};
 // Keep copied layers in this tab, not in the database. The clipboard marker
 // distinguishes a layer from arbitrary pasted text or an external image.
@@ -28,7 +56,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   const isCopy=!!company;
   keyboardController?.abort();
   const keyboard=new AbortController();keyboardController=keyboard;
-  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3><div class="creative-elements">'+btn('rect','▭ Retângulo')+btn('ellipse','◯ Círculo')+btn('triangle','△ Triângulo')+btn('pen','✒ Caneta')+btn('text','T Texto')+btn('logo','▧ Logo')+btn('image','＋ Imagem / PNG')+'</div>'+iconLibrary()+'<input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-text-width="left" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela esquerda" hidden></button><button type="button" data-text-width="right" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela direita" hidden></button><button type="button" data-resize title="Redimensionar elemento" aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas><textarea id="creativeInlineText" class="creative-inline-text" aria-label="Editar texto diretamente na arte" maxlength="400" hidden></textarea></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><div class="creative-layer-order creative-two">'+btn('up','↑ Subir','Trazer uma camada para frente')+btn('down','↓ Descer','Enviar uma camada para trás')+'</div><p id="creativeLayerHint" class="creative-layer-hint" aria-live="polite">Arraste: topo = frente, base = fundo.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
+  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Cores fixas por padrão. Vincule somente o que desejar.')+'</small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+'<hr><h3>Elementos</h3>'+creativeElementLibrary()+'<input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-text-width="left" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela esquerda" hidden></button><button type="button" data-text-width="right" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela direita" hidden></button><button type="button" data-resize title="Redimensionar elemento" aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas><textarea id="creativeInlineText" class="creative-inline-text" aria-label="Editar texto diretamente na arte" maxlength="400" hidden></textarea></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><label>Zoom <input id="creativeZoom" type="range" min="45" max="150" value="100"> <span id="zoomLabel">100%</span></label></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><div class="creative-layer-order creative-two">'+btn('up','↑ Subir','Trazer uma camada para frente')+btn('down','↓ Descer','Enviar uma camada para trás')+'</div><p id="creativeLayerHint" class="creative-layer-hint" aria-live="polite">Arraste: topo = frente, base = fundo.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
   const $=id=>root.querySelector('#'+id),canvas=$('creativeCanvas'),overlay=$('creativePenCanvas'),stage=$('creativeStage'),selection=$('creativeSelection'),props=$('creativeProps'),list=$('creativeLayers'),entry=$('creativeInlineText');
   const textTaps=createTextTapTracker(),layerHint=$('creativeLayerHint');
   const normalLayerHint='Arraste: topo = frente, base = fundo.';
@@ -48,7 +76,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   function layerRole(l){
     if(l.type==='logo')return 'Logo dinâmica';
     if(l.type==='image')return 'Imagem fixa';
-    const roles=[...new Set((l.fill.kind==='solid'||l.type==='text'?l.fill.stops.slice(0,1):l.fill.stops).map(s=>s.role))].map(r=>labels[r]||'Cor fixa');
+    const roles=[...new Set(creativeColorStops(l,true).map(s=>s.role))].map(r=>labels[r]||'Cor fixa');
     if(l.type==='text'&&l.binding!=='fixed')roles.unshift(labels[l.binding]||'Texto');
     return roles.join(' · ');
   }
@@ -163,7 +191,11 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
     if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques para editar. Arraste as alças laterais para ajustar a largura.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>';
     if(l.type==='icon')p+=select('iconStyle','Estilo',[['badge','Círculo vazado'],['plain','Ícone livre']],l.iconStyle);
-    if(['rect','triangle','path','image'].includes(l.type)){
+    if(l.type==='banner'){
+      p+=select('icon','Ícone da barra',Object.entries(creativeIcons).map(([k,v])=>[k,v.label]),l.icon)+select('iconSide','Posição do ícone',[['left','Esquerda'],['right','Direita']],l.iconSide);
+      p+='<button class="btn creative-banner-text" type="button" data-creative="banner-text" '+(l.locked||l.rotation!==0?'disabled title="Desbloqueie e deixe a faixa horizontal para inserir o texto"':'')+'>＋ Adicionar texto à barra</button>';
+    }
+    if(['rect','triangle','path','image','banner'].includes(l.type)){
       const max=cornerRadiusLimit(l.w,l.h),limits='min="0" max="'+max+'" step="1"';
       p+=field('radius','Arredondamento dos cantos',clamp(l.radius,0,max),'range',limits);
       if(['rect','image'].includes(l.type)){
@@ -178,6 +210,10 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       const s=l.fill.kind==='solid'||l.type==='text'?l.fill.stops.slice(0,1):l.fill.stops;
       p+=s.map((s,i)=>'<div class="creative-stop"><div class="creative-two">'+field('stop.'+i+'.color','Cor',s.color,'color')+(l.type!=='text'?field('stop.'+i+'.alpha','Opacidade',Math.round(s.alpha*100),'range','min="0" max="100"'):'')+'</div>'+(!isCopy?select('stop.'+i+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),s.role):'')+(l.fill.kind!=='solid'&&l.type!=='text'?field('stop.'+i+'.offset','Posição %',Math.round(s.offset*100),'number','min="0" max="100"')+(l.fill.stops.length>2?btn('stop-remove-'+i,'Remover ponto'):''):'')+'</div>').join('');
       if(l.fill.kind!=='solid'&&l.type!=='text'&&l.fill.stops.length<8)p+=btn('stop-add','＋ Ponto de cor');
+    }
+    if(l.type==='banner'){
+      const part=(key,title)=>'<div class="creative-stop"><strong>'+title+'</strong><div class="creative-two">'+field(key+'.color','Cor',l[key].color,'color')+field(key+'.alpha','Opacidade',Math.round(l[key].alpha*100),'range','min="0" max="100"')+'</div>'+(!isCopy?select(key+'.role','Cor da empresa',paletteRoles.map(k=>[k,labels[k]]),l[key].role):'')+'</div>';
+      p+='<hr><h3>Detalhes da barra</h3>'+part('glyphFill','Ícone')+(bannerHasInterior(l.bannerStyle)?part('interiorFill','Fundo interno'):'');
     }
     if(l.type==='text'){
       const shadow=normalizeTextShadow(l.shadowSettings);
@@ -213,10 +249,16 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   root.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!b)return;finishInline();textTaps.reset();if(b.dataset.layer){selectLayer(b.dataset.layer);return}
     if(b.dataset.layercmd){const l=doc.layers.find(v=>v.id===b.dataset.id);if(l){snapshot();l[b.dataset.layercmd]=!l[b.dataset.layercmd];render()}return}
+    if(b.dataset.elementTab){
+      for(const tab of root.querySelectorAll('[data-element-tab]'))tab.setAttribute('aria-pressed',String(tab===b));
+      for(const panel of root.querySelectorAll('[data-element-panel]'))panel.hidden=panel.dataset.elementPanel!==b.dataset.elementTab;
+      return;
+    }
     const act=b.dataset.creative;if(!act)return;
     try{
       if(['rect','ellipse','triangle','text','logo'].includes(act)){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add(act);return}
       if(act.startsWith('icon-')&&isCreativeIcon(act.slice(5))){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add('icon',act.slice(5));return}
+      if(act.startsWith('banner-')&&isCreativeBanner(act.slice(7))){if(doc.layers.length>=100)throw Error('Até 100 elementos.');add('banner',act.slice(7));return}
       if(act==='image'){$('creativeImageUpload').click();return}
       if(act==='back'){if(!dirty||confirm('Sair sem salvar as alterações?'))back?.();return}
       if(act==='undo'){if(history.length){redo.push(copy(doc));doc=history.pop();render()}return}
@@ -227,6 +269,15 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       if(act==='save'){if(saving||importing)return;const d=data();if(!d.name||!d.category)throw Error('Informe nome e categoria.');assertDesign(doc);saving=true;b.disabled=true;try{await save(d);dirty=false;notify('Modelo salvo.')}finally{saving=false;b.disabled=false}return}
       if(act==='export'){const c=document.createElement('canvas');await loadSmartFonts({layers:editableLayers(doc),fonts:[]});await prepareCreativeImages(doc);paintCreative(c,preview&&!isCopy?resolveDesign(doc,defaultCompany):doc,{logo,placeholder:false});const url=URL.createObjectURL(await canvasPNG(c));const a=document.createElement('a');a.href=url;a.download=(data().name||'filtro')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return}
       const l=current();if(!l)return;
+      if(act==='banner-text'&&l.type==='banner'){
+        if(l.locked||l.rotation!==0)return;
+        if(doc.layers.length>=100||doc.layers.filter(v=>v.type==='text'&&!v.hidden).length>=30)throw Error('Limite de elementos ou textos atingido.');
+        snapshot();const t=makeLayer('text',doc.height),s=Math.min(l.h,l.w/3),left=l.iconSide==='left',iconSpace=s*(l.bannerStyle==='outline'?1.1:1),margin=s*.16;
+        t.x=l.x+(left?iconSpace:margin);t.w=Math.max(40,Math.min(1080,l.w-iconSpace-margin));t.size=Math.max(12,Math.round(s*.34));t.h=Math.max(10,Math.round(t.size*1.15));t.y=l.y+(l.h-t.h)/2;
+        t.text=({location:'Seu endereço',website:'www.seusite.com.br',search:'www.seusite.com.br',phone:'Seu telefone',whatsapp:'Seu WhatsApp',email:'Seu e-mail',instagram:'@empresa',facebook:'@empresa',tiktok:'@empresa'})[l.icon]||'Seu texto';
+        t.fill.stops[0].color=['solid','tech'].includes(l.bannerStyle)?'#ffffff':'#101d39';
+        t.weight='400';doc.layers.push(t);selectLayer(t.id);return;
+      }
       if(act==='duplicate'){if(doc.layers.length>=100||designBytes(doc)+designBytes(l)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');snapshot();let n=copy(l);n.id=crypto.randomUUID();n.x+=30;n.y+=30;doc.layers.splice(doc.layers.indexOf(l)+1,0,n);selected=n.id;render();return}
       if(act==='delete'){if(l.locked)throw Error('Desbloqueie a camada para excluí-la.');snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();return}
       if(act==='up'||act==='down'){
@@ -255,6 +306,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     if(k==='shadow'&&l.type==='text'){l.shadow=v===true;if(l.shadow)l.shadowSettings=normalizeTextShadow(l.shadowSettings)}
     else if(k.startsWith('shadow.')&&l.type==='text'){const key=k.slice(7);l.shadowSettings=normalizeTextShadow({...normalizeTextShadow(l.shadowSettings),[key]:key==='opacity'?v/100:v})}
     else if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
+    else if(l.type==='banner'&&/^(glyphFill|interiorFill)\.(color|alpha|role)$/.test(k)){const [part,key]=k.split('.');l[part][key]=key==='alpha'?clamp(v/100,0,1):v}
     else if(k.startsWith('corner.')){const radii=effectiveCornerRadii(l);radii[Number(k.split('.')[1])]=clamp(v,0,cornerRadiusLimit(l.w,l.h));l.cornerRadii=radii}
     else if(k.startsWith('fill.')){l.fill[k.split('.')[1]]=v}
     else{if(k==='opacity')v=clamp(v/100,0,1);if(k==='w'||k==='h')v=k==='w'&&l.type==='text'?clamp(v,40,1080):clamp(v,10,3840);if(k==='size')v=clamp(v,12,500);if(k==='radius'){v=clamp(v,0,cornerRadiusLimit(l.w,l.h));if(Array.isArray(l.cornerRadii))l.cornerRadii=[v,v,v,v]}l[k]=v}

@@ -1,3 +1,4 @@
+import {bannerGeometry,isCreativeBanner} from './creative-banners.js';
 import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon} from './creative-core.js';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js';
 function fill(ctx,l){
@@ -40,6 +41,22 @@ export function paintCreativeIcon(ctx,l){
   path.addPath(unit,new DOMMatrix([scale,0,0,scale,(l.w-size)/2,(l.h-size)/2]));
   ctx.fill(path,'evenodd');
 }
+// The frame, interior and glyph never overlap; alpha 0 produces a real hole.
+export function paintCreativeBanner(ctx,l){
+  if(!isCreativeBanner(l.bannerStyle)||!isCreativeIcon(l.icon))return;
+  const g=bannerGeometry(l.bannerStyle,l.w,l.h,l.iconSide,l.radius);
+  const glyph=new Path2D(),size=g.glyph.size/24;
+  glyph.addPath(new Path2D(creativeIcons[l.icon].path),new DOMMatrix([size,0,0,size,g.glyph.x,g.glyph.y]));
+  const body=new Path2D(g.outer);
+  if(g.inside)body.addPath(new Path2D(g.inside));
+  if(!g.glyphInInterior)body.addPath(glyph);
+  ctx.fill(body,'evenodd');
+  if(g.inside&&l.interiorFill.alpha>0){
+    const inside=new Path2D(g.inside);if(g.glyphInInterior)inside.addPath(glyph);
+    ctx.fillStyle=rgba(l.interiorFill);ctx.fill(inside,'evenodd');
+  }
+  if(l.glyphFill.alpha>0){ctx.fillStyle=rgba(l.glyphFill);ctx.fill(glyph,'evenodd')}
+}
 const embeddedImages=new Map(), renderVersions=new WeakMap();
 function cachedImage(src){
   if(!isEmbeddedImage(src))return null;
@@ -65,6 +82,7 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
     else if(l.type==='triangle'){traceRoundedPath(ctx,[{x:.5,y:0},{x:1,y:1},{x:0,y:1}],l);ctx.fill()}
     else if(l.type==='path'&&l.points.length){traceRoundedPath(ctx,l.points,l);ctx.fill()}
     else if(l.type==='icon'){paintCreativeIcon(ctx,l)}
+    else if(l.type==='banner'){paintCreativeBanner(ctx,l)}
     else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
     else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){ctx.strokeStyle='#8290ad';ctx.lineWidth=4;ctx.setLineDash([12,10]);ctx.strokeRect(0,0,l.w,l.h);ctx.fillStyle='#8290ad';ctx.font='32px Arial';ctx.textAlign='center';ctx.fillText('LOGO',l.w/2,l.h/2)}}
     ctx.restore();
