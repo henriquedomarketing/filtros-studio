@@ -57,3 +57,14 @@
 .creative-layer-ghost *{pointer-events:none!important}
 .creative-layer-ghost-restricted{border-color:#b46a26!important}
 .creative-inspector #creativeLayerHint{min-height:28px;line-height:14px}
+
+/* Text alignment is a visible, accessible control instead of a dropdown. */
+.creative-text-format,.creative-text-position{margin:10px 0}
+.creative-format-label{display:block;font-size:11px;font-weight:700;color:#405678;margin-bottom:6px}
+.creative-align-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.creative-align-button{display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:center;background:#f9fbff;border:1px solid #dce3ef;border-radius:8px;min-width:0;padding:7px 2px;color:#405678;cursor:pointer;font-size:10px;font-weight:600}
+.creative-align-button[aria-pressed="true"]{background:#e7eeff;color:#001893;border-color:#99aef3}
+.creative-align-icon{display:flex;flex-direction:column;gap:3px;width:20px}
+.creative-align-icon.left{align-items:flex-start}.creative-align-icon.center{align-items:center}.creative-align-icon.right{align-items:flex-end}
+.creative-align-icon i{display:block;width:20px;height:2px;background:currentColor;border-radius:1px}
+.creative-align-icon i:nth-child(2){width:12px}
