@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth} from '../creative-core.js';
+import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox} from '../creative-core.js';
 const company={name:'Loja A',phone:'44 0000-0000',creative_profile:{primary:'#ff0000',secondary:'#000000',neutral:'#ffffff',instagram:'@lojaa'}};
 test('Só troca cores explicitamente vinculadas, inclusive cada ponto do degradê',()=>{
   const d=blankDesign(1350),shape=makeLayer('rect',1350);shape.fill.kind='linear';shape.fill.angle=67;shape.fill.stops[0].role='primary';shape.fill.stops[0].alpha=.3;shape.fill.stops[1].color='#aabbcc';d.layers.push(shape);
@@ -209,4 +209,21 @@ test('A prévia da ordem é aplicada durante o arraste e salva uma única ação
   assert.match(src,/if\(d\.moved&&d\.next!==doc\.layers\)\{snapshot\(\);doc\.layers=d\.next\}/);
   assert.match(src,/creative-layer-ghost/);
   assert.match(src,/inspector\.scrollTop\+=speed/);
+});
+
+test('Alinhar o texto e centralizar a caixa são independentes e mantêm fonte e vínculos',()=>{
+  const l=makeLayer('text');l.w=400;l.x=99;l.y=200;l.align='right';l.binding='phone';
+  assert.deepEqual(centerCreativeTextBox(l,1920,'horizontal'),{x:340});
+  assert.deepEqual(centerCreativeTextBox(l,1920,'vertical',220),{y:850});
+  assert.deepEqual(centerCreativeTextBox(l,1350,'vertical',1800),{y:0});
+  assert.equal(l.align,'right');assert.equal(l.binding,'phone');
+  l.align='center';Object.assign(l,centerCreativeTextBox(l,1920,'horizontal'));
+  assert.equal(editableLayers({layers:[l]})[0].align,'center');
+});
+test('Editor mostra três botões com estado ativo de alinhamento e centralização da caixa',()=>{
+  const src=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  assert.match(src,/aria-label="Alinhamento do texto"/);
+  assert.match(src,/aria-pressed/);
+  assert.match(src,/centerCreativeTextBox\(l,doc\.height,act\.slice\(7\),boxHeight\(l\)\)/);
+  assert.match(src,/snapshot\(\);l\.align=align;render\(\)/);
 });
