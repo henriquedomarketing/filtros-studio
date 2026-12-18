@@ -1,4 +1,4 @@
-import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth} from './creative-core.js';
+import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox} from './creative-core.js';
 import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js';
 import {editableLayers} from './creative-core.js';
@@ -8,6 +8,7 @@ const opt=(values,current)=>values.map(v=>{const [val,name]=Array.isArray(v)?v:[
 const field=(name,label,value,type='number',limits='')=>'<label class="creative-field">'+label+'<input data-prop="'+name+'" type="'+type+'" value="'+esc(value)+'" '+limits+'></label>';
 const select=(name,label,values,value)=>'<label class="creative-field">'+label+'<select data-prop="'+name+'">'+opt(values,value)+'</select></label>';
 const btn=(action,text,title='')=>'<button type="button" class="btn" data-creative="'+action+'" title="'+esc(title||text)+'">'+text+'</button>';
+const textAlignTools=active=>'<div class="creative-text-format"><span class="creative-format-label">Alinhamento do texto</span><div class="creative-align-group" role="group" aria-label="Alinhamento do texto">'+[['left','Esquerda'],['center','Centro'],['right','Direita']].map(([value,label])=>'<button type="button" class="creative-align-button" data-creative="align-'+value+'" title="Alinhar à '+(value==='center'?'parte central':label.toLowerCase())+'" aria-pressed="'+(value===active)+'"><span class="creative-align-icon '+value+'" aria-hidden="true"><i></i><i></i><i></i></span><span>'+label+'</span></button>').join('')+'</div></div>';
 const defaultCompany={name:'Empresa exemplo',phone:'(44) 99999-0000',creative_profile:{primary:'#CF273B',secondary:'#172239',neutral:'#FFFFFF',whatsapp:'(44) 99999-0000',address:'Rua Exemplo, 100',instagram:'@empresa',facebook:'@empresa',tiktok:''}};
 // Keep copied layers in this tab, not in the database. The clipboard marker
 // distinguishes a layer from arbitrary pasted text or an external image.
@@ -82,7 +83,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     const next=moveCreativeLayerToSlot(doc.layers,d.id,rawSlot),visual=[...next].reverse();
     const slot=visual.findIndex(l=>l.id===d.id);
     const restricted=slot!==rawSlot;
-    layerHint.textContent=restricted?'Textos editáveis ficam na frente.':normalLayerHint;
+    const hint=restricted?'Textos editáveis ficam na frente.':normalLayerHint;if(layerHint.textContent!==hint)layerHint.textContent=hint;
     d.ghost.classList.toggle('creative-layer-ghost-restricted',restricted);
     if(slot===d.slot)return;
     const nextRow=rows.find(row=>row.dataset.layerId===visual[slot+1]?.id)||null;
@@ -155,9 +156,11 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   keyboard.signal.addEventListener('abort',()=>finishLayerDrag(true),{once:true});
   function refreshProps(){
     const l=current();if(!l){props.innerHTML='<p class="muted">Selecione uma camada na arte ou na lista.</p>';return}
-    let p='<strong>'+esc(l.name)+'</strong><div class="creative-two">'+field('w','Largura',Math.round(l.w),'number',l.type==='text'?'min="40" max="1080"':'min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
+    let p='<strong>'+esc(l.name)+'</strong>';
+    if(l.type==='text')p+=textAlignTools(l.align||'left')+'<div class="creative-text-position"><span class="creative-format-label">Centralizar caixa na arte</span><div class="creative-two"><button type="button" class="btn" data-creative="center-horizontal" '+(l.locked?'disabled':'')+'>↔ Horizontal</button><button type="button" class="btn" data-creative="center-vertical" '+(l.locked?'disabled':'')+'>↕ Vertical</button></div></div>';
+    p+='<div class="creative-two">'+field('w','Largura',Math.round(l.w),'number',l.type==='text'?'min="40" max="1080"':'min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
-    if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques para editar. Arraste as alças laterais para ajustar a largura.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>'+select('align','Alinhamento',[['left','Esquerda'],['center','Centro'],['right','Direita']],l.align);
+    if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques para editar. Arraste as alças laterais para ajustar a largura.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>';
     if(['rect','triangle','path','image'].includes(l.type)){
       const max=cornerRadiusLimit(l.w,l.h),limits='min="0" max="'+max+'" step="1"';
       p+=field('radius','Arredondamento dos cantos',clamp(l.radius,0,max),'range',limits);
@@ -227,6 +230,14 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
         const i=doc.layers.indexOf(l),other=doc.layers[i+(act==='up'?1:-1)];
         if(other){const next=reorderCreativeLayer(doc.layers,l.id,other.id,act==='up'?'before':'after');if(next!==doc.layers){snapshot();doc.layers=next;render()}}
         return
+      }
+      if(act.startsWith('align-')&&l.type==='text'){
+        const align=act.slice(6);if(['left','center','right'].includes(align)&&align!==l.align){snapshot();l.align=align;render()}return
+      }
+      if(['center-horizontal','center-vertical'].includes(act)&&l.type==='text'){
+        if(l.locked)return;
+        const next=centerCreativeTextBox(l,doc.height,act.slice(7),boxHeight(l));
+        if(Object.keys(next).some(k=>l[k]!==next[k])){snapshot();Object.assign(l,next);render()}return
       }
       if(act.startsWith('shadow-')&&l.type==='text'){
         const preset=SHADOW_PRESETS[act.slice(7)];if(!preset)return;
@@ -378,7 +389,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   document.addEventListener('keydown',e=>{
     if(!shortcutAllowed(e))return;
     if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&e.target===stage&&current()?.type==='text'){e.preventDefault();openInline();return}
-    if(e.key==='Escape'&&layerDrag){e.preventDefault();finishLayerDrag(true);return}
+    if(layerDrag){if(e.key==='Escape'){e.preventDefault();finishLayerDrag(true)}return}
     if(e.key==='Escape'&&pen){e.preventDefault();endPen(true);return}
     if(preview||pen||e.altKey)return;
     const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
