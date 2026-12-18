@@ -107,6 +107,10 @@ export function resizeCreativeTextWidth(start,dx,side){
   const width=clamp(Math.round(start.w+(side==='left'?-dx:dx)),40,1080);
   return {x:side==='left'?start.x+start.w-width:start.x,w:width};
 }
+// Center the box in the art, independently of the alignment of its text.
+export function centerCreativeTextBox(layer,docHeight,axis,renderedHeight=layer.h){
+  return axis==='horizontal'?{x:Math.round((1080-layer.w)/2)}:axis==='vertical'?{y:Math.max(0,Math.round((docHeight-renderedHeight)/2))}:{};
+}
 export function hitLayer(l,p){
   const h=l.type==='text'?Math.max(l.h,l.size):l.h;
   const v=rotateVector(p.x-l.x-l.w/2,p.y-l.y-h/2,l.type==='text'?0:-l.rotation);
