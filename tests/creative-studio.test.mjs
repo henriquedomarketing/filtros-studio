@@ -227,3 +227,47 @@ test('Editor mostra três botões com estado ativo de alinhamento e centralizaç
   assert.match(src,/centerCreativeTextBox\(l,doc\.height,act\.slice\(7\),boxHeight\(l\)\)/);
   assert.match(src,/snapshot\(\);l\.align=align;render\(\)/);
 });
+
+test('Biblioteca de contato: ícones vetoriais são camadas independentes e reutilizáveis',async()=>{
+  const {creativeIcons,creativeIconStyles,isCreativeIcon}=await import('../creative-core.js');
+  assert.deepEqual(Object.keys(creativeIcons),['phone','location','whatsapp','instagram','facebook','tiktok','email','website']);
+  for(const icon of Object.keys(creativeIcons)){
+    assert.ok(isCreativeIcon(icon));const d=blankDesign(),l=makeLayer('icon',1920,icon);d.layers.push(l);
+    assert.equal(l.w,l.h);assert.equal(l.name,creativeIcons[icon].label);assert.equal(l.iconStyle,'badge');
+    l.fill.stops[0].color='#112233';l.fill.stops[0].role='primary';l.opacity=.55;l.rotation=37;
+    for(const style of creativeIconStyles){
+      l.iconStyle=style;assert.equal(assertDesign(d),d);
+      const resolved=resolveDesign(d,company).layers[0];
+      assert.equal(resolved.icon,icon);assert.equal(resolved.iconStyle,style);
+      assert.equal(resolved.fill.stops[0].color,'#ff0000');assert.equal(resolved.opacity,.55);assert.equal(resolved.rotation,37);
+      assert.equal(l.fill.stops[0].color,'#112233');
+    }
+    l.fill.kind='linear';l.fill.stops[1].role='neutral';
+    assert.equal(resolveDesign(d,company).layers[0].fill.stops[1].color,'#ffffff');
+    l.fill.stops[0].role='fixed';
+    assert.equal(resolveDesign(d,company).layers[0].fill.stops[0].color,'#112233');
+    assert.equal(editableLayers(d).length,0);
+  }
+  assert.throws(()=>makeLayer('icon',1920,'__proto__'),/Ícone desconhecido/);
+  const d=blankDesign();d.layers.push(makeLayer('icon'));
+  d.layers[0].iconStyle='wrong';assert.throws(()=>assertDesign(d),/Ícone inválido/);
+});
+
+test('Renderização de ícones usa contornos vetoriais em vez de PNG branco ou texto',async()=>{
+  const {paintCreativeIcon}=await import('../creative-render.js');
+  const paths=[],fills=[];
+  const OldPath=globalThis.Path2D,OldMatrix=globalThis.DOMMatrix;
+  globalThis.Path2D=class {constructor(d){this.d=d;this.ops=[];paths.push(this)} arc(...v){this.ops.push(['arc',v])} closePath(){} addPath(p,m){this.ops.push(['path',p,m?.values])}};
+  globalThis.DOMMatrix=class {constructor(values){this.values=values}};
+  try{
+    const l=makeLayer('icon',1920,'location');l.w=240;l.h=120;
+    const ctx={fill(p,rule){fills.push([p,rule])}};
+    paintCreativeIcon(ctx,l);
+    assert.equal(fills[0][1],'evenodd');
+    assert.equal(paths[1].ops[0][0],'arc');
+    assert.deepEqual(paths[1].ops[1][2],[.62,0,0,.62,4.56,4.56]);
+    assert.deepEqual(fills[0][0].ops[0][2],[5,0,0,5,60,0]);
+    l.iconStyle='plain';paintCreativeIcon(ctx,l);
+    assert.equal(paths[4].ops[0][0],'path');assert.equal(fills[1][1],'evenodd');
+  } finally{globalThis.Path2D=OldPath;globalThis.DOMMatrix=OldMatrix}
+});
