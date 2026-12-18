@@ -1,5 +1,5 @@
 import {bannerGeometry,isCreativeBanner} from './creative-banners.js';
-import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon} from './creative-core.js';
+import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon} from './creative-core.js?v=20261218-logo-square';
 import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js?v=20261218-font-metrics';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;

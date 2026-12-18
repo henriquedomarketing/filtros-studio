@@ -1,8 +1,8 @@
 import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
-import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops} from './creative-core.js';
-import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261218-font-metrics';
+import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops,squareLogoSlot,resizeSquareLogoSlot} from './creative-core.js?v=20261218-logo-square';
+import {paintCreative,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261218-logo-square';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js?v=20261218-font-metrics';
-import {editableLayers} from './creative-core.js';
+import {editableLayers} from './creative-core.js?v=20261218-logo-square';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(values,current)=>values.map(v=>{const [val,name]=Array.isArray(v)?v:[v,v];return '<option value="'+esc(val)+'" '+(val===current?'selected':'')+'>'+esc(name)+'</option>'}).join('');
@@ -187,7 +187,8 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     const l=current();if(!l){props.innerHTML='<p class="muted">Selecione uma camada na arte ou na lista.</p>';return}
     let p='<strong>'+esc(l.name)+'</strong>';
     if(l.type==='text')p+=textAlignTools(l.align||'left')+'<div class="creative-text-position"><span class="creative-format-label">Centralizar caixa na arte</span><div class="creative-two"><button type="button" class="btn" data-creative="center-horizontal" '+(l.locked?'disabled':'')+'>↔ Horizontal</button><button type="button" class="btn" data-creative="center-vertical" '+(l.locked?'disabled':'')+'>↕ Vertical</button></div></div>';
-    p+='<div class="creative-two">'+field('w','Largura',Math.round(l.w),'number',l.type==='text'?'min="40" max="1080"':'min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
+    if(l.type==='logo'){p+=field('logoSize','Tamanho do quadrado',Math.round(Math.min(l.w,l.h)),'number','min="10" max="2160"');if(l.w!==l.h)p+='<button type="button" class="btn" data-creative="square-logo">Padronizar como quadrado</button>';}
+    else p+='<div class="creative-two">'+field('w','Largura',Math.round(l.w),'number',l.type==='text'?'min="40" max="1080"':'min="10" max="2160"')+field('h','Altura',Math.round(l.h),'number','min="10" max="3840"')+'</div>';
     if(l.type!=='text')p+=field('rotation','Rotação',l.rotation,'range','min="-180" max="180" step="1"')+field('opacity','Opacidade',Math.round(l.opacity*100),'range','min="0" max="100" step="1"');
     if(l.type==='text')p+='<p class="creative-layer-hint">Dois cliques ou toques para editar. Arraste as alças laterais para ajustar a largura.</p><label class="creative-field">Conteúdo<textarea maxlength="400" data-prop="text">'+esc(l.text)+'</textarea></label>'+(!isCopy?select('binding','Vincular conteúdo',[['fixed','Texto livre'],...textFields.map(k=>[k,labels[k]])],l.binding):'')+select('font','Fonte',SMART_FONTS,l.font)+'<div class="creative-two">'+field('size','Tamanho',l.size,'number','min="12" max="500"')+select('weight','Peso',[['400','Normal'],['700','Negrito'],['900','Extra forte']],l.weight)+'</div>';
     if(l.type==='icon')p+=select('iconStyle','Estilo',[['badge','Círculo vazado'],['plain','Ícone livre']],l.iconStyle);
@@ -221,7 +222,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
       if(l.shadow===true)p+='<div class="creative-shadow-controls">'+field('shadow.color','Cor da sombra',shadow.color,'color')+field('shadow.opacity','Intensidade',Math.round(shadow.opacity*100),'range','min="0" max="100" step="1"')+field('shadow.blur','Desfoque',shadow.blur,'range','min="0" max="120" step="1"')+field('shadow.distance','Distância',shadow.distance,'range','min="0" max="160" step="1"')+field('shadow.angle','Direção',shadow.angle,'range','min="0" max="360" step="1"')+'</div>';
     }
     if(l.type==='image')p+='<p class="muted">Imagem fixa do modelo, com proporção e transparência preservadas.</p>';
-    if(l.type==='logo')p+='<p class="muted">Logo centralizada, sem corte nem distorção dentro da área reservada.</p>';
+    if(l.type==='logo')p+='<p class="muted">A caixa mantém o formato quadrado ao redimensionar. O enquadramento da logo é definido no cadastro do cliente.</p>';
     if(l.type==='text')p+='<p class="muted">Textos editáveis ficam acima das imagens e formas.</p>';
     props.innerHTML=p;
   }
@@ -287,7 +288,8 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
         t.fill.stops[0].color=['solid','tech'].includes(l.bannerStyle)?'#ffffff':'#101d39';
         t.weight='400';doc.layers.push(t);selectLayer(t.id);return;
       }
-      if(act==='duplicate'){if(doc.layers.length>=100||designBytes(doc)+designBytes(l)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');snapshot();let n=copy(l);n.id=crypto.randomUUID();n.x+=30;n.y+=30;doc.layers.splice(doc.layers.indexOf(l)+1,0,n);selected=n.id;render();return}
+      if(act==='square-logo'&&l.type==='logo'){if(l.locked)return;snapshot();Object.assign(l,squareLogoSlot(l));render();return}
+      if(act==='duplicate'){if(doc.layers.length>=100||designBytes(doc)+designBytes(l)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');snapshot();let n=copy(l);if(n.type==='logo')Object.assign(n,squareLogoSlot(n));n.id=crypto.randomUUID();n.x+=30;n.y+=30;doc.layers.splice(doc.layers.indexOf(l)+1,0,n);selected=n.id;render();return}
       if(act==='delete'){if(l.locked)throw Error('Desbloqueie a camada para excluí-la.');snapshot();doc.layers=doc.layers.filter(v=>v!==l);selected=null;render();return}
       if(act==='up'||act==='down'){
         const i=doc.layers.indexOf(l),other=doc.layers[i+(act==='up'?1:-1)];
@@ -312,7 +314,8 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
   });
   function applyProperty(el,l){
     const k=el.dataset.prop;let v=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?Number(el.value):el.value;
-    if(k==='shadow'&&l.type==='text'){l.shadow=v===true;if(l.shadow)l.shadowSettings=normalizeTextShadow(l.shadowSettings)}
+    if(l.type==='logo'&&['logoSize','w','h'].includes(k)){if(!l.locked)Object.assign(l,squareLogoSlot(l,v));}
+    else if(k==='shadow'&&l.type==='text'){l.shadow=v===true;if(l.shadow)l.shadowSettings=normalizeTextShadow(l.shadowSettings)}
     else if(k.startsWith('shadow.')&&l.type==='text'){const key=k.slice(7);l.shadowSettings=normalizeTextShadow({...normalizeTextShadow(l.shadowSettings),[key]:key==='opacity'?v/100:v})}
     else if(k.startsWith('stop.')){const [,i,key]=k.split('.');l.fill.stops[i][key]=['alpha','offset'].includes(key)?clamp(v/100,0,1):v}
     else if(l.type==='banner'&&/^(glyphFill|interiorFill)\.(color|alpha|role)$/.test(k)){const [part,key]=k.split('.');l[part][key]=key==='alpha'?clamp(v/100,0,1):v}
@@ -384,6 +387,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     const l=current();if(!l)return;if(!drag.moved&&Math.hypot(e.clientX-drag.tapX,e.clientY-drag.tapY)>5){snapshot();drag.moved=true;textTaps.reset()}if(!drag.moved)return;
     if(drag.rotate){const angle=Math.atan2(p.y-drag.cy,p.x-drag.cx);let deg=drag.rotation+(angle-drag.angle)*180/Math.PI;if(e.shiftKey)deg=Math.round(deg/15)*15;l.rotation=Math.round(((deg+180)%360+360)%360-180)}
     else if(drag.widthSide&&l.type==='text'){Object.assign(l,resizeCreativeTextWidth(drag,dx,drag.widthSide))}
+    else if(drag.resize&&l.type==='logo'){Object.assign(l,resizeSquareLogoSlot(drag,dx,dy))}
     else if(drag.resize){const v=rotateVector(dx,dy,-drag.rotation);l.w=clamp(drag.w+v.x,l.type==='text'?40:10,l.type==='text'?1080:2160);l.h=clamp(drag.h+v.y,10,3840);const shift=rotateVector((l.w-drag.w)/2,(l.h-drag.h)/2,drag.rotation);l.x=drag.cx+shift.x-l.w/2;l.y=drag.cy+shift.y-l.h/2;if(l.type==='text')l.size=clamp(drag.size*l.w/drag.w,12,500)}
     else{l.x=Math.round(drag.x+dx);l.y=Math.round(drag.y+dy)}draw()
   };
@@ -413,6 +417,7 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,sa
     if(doc.layers.length>=100||designBytes(doc)+designBytes(source)>MAX_DESIGN_BYTES-2000)throw Error('Limite do modelo atingido.');
     if(source.type==='text'&&doc.layers.filter(l=>l.type==='text'&&!l.hidden).length>=30)throw Error('Até 30 caixas de texto editáveis.');
     let l=copy(source);
+    if(l.type==='logo')Object.assign(l,squareLogoSlot(l));
     if(isCopy)l=resolveDesign({layers:[l]},company).layers[0];
     const original=doc.layers.find(v=>v.id===l.id);
     l.id=crypto.randomUUID();l.locked=false;l.hidden=false;
