@@ -69,6 +69,15 @@ function cachedImage(src){
 export async function prepareCreativeImages(d){
   await Promise.all(d.layers.filter(l=>l.type==='image'&&!l.hidden).map(l=>{const entry=cachedImage(l.src);if(!entry)throw Error('Imagem inválida.');return entry.promise}));
 }
+// Render a square, unmistakable guide in the exact area of a normalized logo.
+export function paintCreativeLogoPlaceholder(ctx,l){
+  const b=fitBox(1080,1080,l.w,l.h),stroke=Math.min(6,b.w*.06);
+  ctx.fillStyle='#224ab6';ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.strokeStyle='#a5c4ff';ctx.lineWidth=stroke;ctx.setLineDash([]);
+  ctx.strokeRect(b.x+stroke/2,b.y+stroke/2,b.w-stroke,b.h-stroke);
+  ctx.fillStyle='#ffffff';ctx.font='bold '+Math.max(1,b.w*.23)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('LOGO',b.x+b.w/2,b.y+b.h/2,b.w*.85);
+}
 export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=true}={}){
   const token={};renderVersions.set(canvas,token);const pending=[];
   if(canvas.width!==1080)canvas.width=1080;if(canvas.height!==d.height)canvas.height=d.height;
@@ -84,7 +93,7 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
     else if(l.type==='icon'){paintCreativeIcon(ctx,l)}
     else if(l.type==='banner'){paintCreativeBanner(ctx,l)}
     else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
-    else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){ctx.strokeStyle='#8290ad';ctx.lineWidth=4;ctx.setLineDash([12,10]);ctx.strokeRect(0,0,l.w,l.h);ctx.fillStyle='#8290ad';ctx.font='32px Arial';ctx.textAlign='center';ctx.fillText('LOGO',l.w/2,l.h/2)}}
+    else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){paintCreativeLogoPlaceholder(ctx,l)}}
     ctx.restore();
   }
   if(includeText)drawSmartLayers(ctx,{version:1,height:d.height,layers:editableLayers(d),fonts:[]});

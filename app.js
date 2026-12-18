@@ -1,9 +1,9 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-square';
+import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-reference';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
-import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-square';
-import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-square';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-square';
+import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-reference';
+import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-reference';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-reference';
 import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261218-font-metrics';
@@ -3531,7 +3531,7 @@ async function openCreativePage(record=null,filter=null,duplicate=false){
 }
 function mountCreativePage(){
   const d=app.creativeDraft,el=$('creativeEditor');if(!d||!el)return;
-  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,notify:toast,saveMessage:d.filter?'Filtro individual salvo.':'Modelo salvo.',back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async (data,report)=>{
+  app.creativeEditor=mountCreativeEditor(el,{initial:d.initial,company:d.company,logo:d.logo,referenceCompanies:d.filter?[]:app.companies.filter(c=>c.logo_path),loadReferenceLogo:async c=>readCreativeImage(await brandLogoUrl(c)),notify:toast,saveMessage:d.filter?'Filtro individual salvo.':'Modelo salvo.',back:()=>{app.creativeEditor=null;app.creativeDraft=null;app.page=d.filter?'filters':'creative';render()},save:async (data,report)=>{
     if(app.profile?.role!=='admin')throw Error('Acesso exclusivo do administrador.');
     if(d.filter){
       await updateCreativeCopy(api,d.filter,data,d.logo,{validatePNG});
