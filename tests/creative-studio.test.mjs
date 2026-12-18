@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer,resizeCreativeTextWidth} from '../creative-core.js';
+import {blankDesign,makeLayer,resolveDesign,companyCreativeProfile,editableLayers,fitBox,assertDesign,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth} from '../creative-core.js';
 const company={name:'Loja A',phone:'44 0000-0000',creative_profile:{primary:'#ff0000',secondary:'#000000',neutral:'#ffffff',instagram:'@lojaa'}};
 test('Só troca cores explicitamente vinculadas, inclusive cada ponto do degradê',()=>{
   const d=blankDesign(1350),shape=makeLayer('rect',1350);shape.fill.kind='linear';shape.fill.angle=67;shape.fill.stops[0].role='primary';shape.fill.stops[0].alpha=.3;shape.fill.stops[1].color='#aabbcc';d.layers.push(shape);
@@ -184,4 +184,29 @@ test('Painel de sombra oferece controles por texto e quatro estilos rápidos',()
   for(const control of ['shadow.color','shadow.opacity','shadow.blur','shadow.distance','shadow.angle','shadow-soft','shadow-deep','shadow-hard','shadow-glow'])assert.ok(src.includes(control),control);
   assert.match(src,/data-prop="shadow"/);
   assert.match(src,/snapshot\(\);l\.shadow=true;l\.shadowSettings=normalizeTextShadow\(preset\)/);
+});
+
+test('Arraste contínuo: atravessa diversas camadas, ignora o próprio cartão e pode voltar ao início',()=>{
+  const layers=['rect','image','ellipse','logo','triangle','path'].map(makeLayer);
+  const original=[...layers],id=layers[0].id;
+  const visual=[...layers].reverse();
+  const rows=visual.map((l,i)=>({id:l.id,center:20+i*48}));
+  const firstSlot=creativeLayerDropSlot(rows,id,10);
+  const front=moveCreativeLayerToSlot(layers,id,firstSlot);
+  assert.equal(front.at(-1).id,id);
+  const shifted=[...front].reverse().map((l,i)=>({id:l.id,center:20+i*48}));
+  const middleSlot=creativeLayerDropSlot(shifted,id,120);
+  const middle=moveCreativeLayerToSlot(layers,id,middleSlot);
+  assert.equal([...middle].reverse()[middleSlot].id,id);
+  const bottom=moveCreativeLayerToSlot(layers,id,creativeLayerDropSlot(shifted,id,400));
+  assert.strictEqual(bottom,layers);
+  assert.deepEqual(layers,original);
+});
+test('A prévia da ordem é aplicada durante o arraste e salva uma única ação ao soltar',()=>{
+  const src=readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  assert.match(src,/layers:layerDrag\.next/);
+  assert.match(src,/list\.insertBefore\(d\.source,nextRow\);d\.slot=slot;d\.next=next;\s*draw\(\)/);
+  assert.match(src,/if\(d\.moved&&d\.next!==doc\.layers\)\{snapshot\(\);doc\.layers=d\.next\}/);
+  assert.match(src,/creative-layer-ghost/);
+  assert.match(src,/inspector\.scrollTop\+=speed/);
 });
