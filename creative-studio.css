@@ -131,3 +131,18 @@
 .client-refresh-filters{margin:14px auto 0;padding:8px 13px;border:1px solid #ffffff52;border-radius:10px;background:#ffffff15;color:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .creative-update-warning{border:1px solid #ead8aa;background:#fff8e6;border-radius:10px;padding:12px;color:#725507;font-size:13px;line-height:1.5}
 .creative-update-button{font-size:11px}
+
+/* Shared, square brand frame in the client registration and isolated demo. */
+.logo-frame-editor{border:1px solid #dce4ef;border-radius:12px;background:#f8faff;padding:12px;margin:10px 0;min-width:0}
+.logo-frame-editor [hidden]{display:none!important}
+.logo-frame-editor [data-logo-status]{margin:4px 0 12px;font-size:12px;line-height:1.45}
+.logo-frame-preview{width:min(100%,252px);aspect-ratio:1;margin:0 auto;background:repeating-conic-gradient(#e1e6ee 0 25%,#fff 0 50%) 50%/16px 16px;border:1px solid #b8c6df;border-radius:10px;overflow:hidden}
+.logo-frame-preview canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.logo-frame-preview canvas:active{cursor:grabbing}
+.logo-frame-caption{text-align:center;color:#677a95;font-size:11px;margin:7px 0 13px}
+.logo-frame-modes,.logo-frame-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.logo-frame-modes .btn{flex:1;min-width:120px;white-space:normal;text-align:center;font-size:12px}
+.logo-frame-modes .btn[aria-pressed=true]{background:#e4eaff;border-color:#7692ed;color:#001893;font-weight:750}
+.logo-frame-editor input[type=range]{accent-color:#001893;padding:0!important}
+.logo-frame-value{font-weight:500;color:#65748b}
+.logo-frame-existing{margin-bottom:8px}

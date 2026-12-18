@@ -43,6 +43,7 @@ export const creativeIcons = Object.freeze({
 });
 export const creativeIconStyles=['badge','plain'];
 export const isCreativeIcon=kind=>Object.prototype.hasOwnProperty.call(creativeIcons,kind);
+export const LOGO_SLOT_SIZE=340;
 export function makeLayer(type, h=1920, icon='phone'){
   if(type==='banner'){
     if(!isCreativeBanner(icon))throw Error('Faixa desconhecida.');
@@ -55,7 +56,7 @@ export function makeLayer(type, h=1920, icon='phone'){
     if(!isCreativeIcon(icon))throw Error('Ícone desconhecido.');
     const l=makeLayer('rect',h);return {...l,type:'icon',name:creativeIcons[icon].label,icon,iconStyle:'badge',w:120,h:120};
   }
-  return {id:crypto.randomUUID(),type,x:80,y:Math.round(h*.12),w:type==='text'?920:340,h:type==='text'?110:220,rotation:0,opacity:1,name:{rect:'Retângulo',ellipse:'Círculo',triangle:'Triângulo',path:'Forma vetorial',text:'Texto',logo:'Logo da empresa',image:'Imagem'}[type],fill:{kind:'solid',angle:0,stops:[{color:'#001893',role:'fixed',offset:0,alpha:1},{color:'#ffffff',role:'fixed',offset:1,alpha:1}]},radius:0,text:'Seu texto',binding:'fixed',size:80,font:'Arial',weight:'700',align:'left',points:[],hidden:false,locked:false};
+  return {id:crypto.randomUUID(),type,x:80,y:Math.round(h*.12),w:type==='text'?920:type==='logo'?LOGO_SLOT_SIZE:340,h:type==='text'?110:type==='logo'?LOGO_SLOT_SIZE:220,rotation:0,opacity:1,name:{rect:'Retângulo',ellipse:'Círculo',triangle:'Triângulo',path:'Forma vetorial',text:'Texto',logo:'Logo da empresa',image:'Imagem'}[type],fill:{kind:'solid',angle:0,stops:[{color:'#001893',role:'fixed',offset:0,alpha:1},{color:'#ffffff',role:'fixed',offset:1,alpha:1}]},radius:0,text:'Seu texto',binding:'fixed',size:80,font:'Arial',weight:'700',align:'left',points:[],hidden:false,locked:false};
 }
 export const blankDesign=(height=1920)=>({version:1,height,layers:[]});
 // Include the independent colors for contact strips in the same palette rules.
@@ -148,6 +149,18 @@ export function editableLayers(design){
 export const MAX_DESIGN_BYTES=475000;
 export const designBytes=d=>new TextEncoder().encode(JSON.stringify(d)).length;
 export const isEmbeddedImage=src=>typeof src==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src);
+// New logo slots are always square. For a legacy rectangular slot, using
+// its smaller side and retaining the center preserves the previous placement
+// of an already-normalized square PNG.
+export function squareLogoSlot(layer,size=Math.min(layer.w,layer.h)){
+  const side=clamp(Number.isFinite(Number(size))?Number(size):LOGO_SLOT_SIZE,10,2160);
+  return {x:layer.x+(layer.w-side)/2,y:layer.y+(layer.h-side)/2,w:side,h:side};
+}
+export function resizeSquareLogoSlot(start,dx,dy){
+  const v=rotateVector(dx,dy,-start.rotation),side=clamp(Math.min(start.w,start.h)+(v.x+v.y)/2,10,2160);
+  const shift=rotateVector((side-start.w)/2,(side-start.h)/2,start.rotation);
+  return {w:side,h:side,x:start.cx+shift.x-side/2,y:start.cy+shift.y-side/2};
+}
 export function rotateVector(x,y,degrees){
   const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return {x:x*c-y*s,y:x*s+y*c};
 }

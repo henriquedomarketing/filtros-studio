@@ -1,8 +1,9 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261218-font-metrics';
+import { mountCreativeEditor } from './creative-editor.js?v=20261218-logo-square';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js';
-import { normalizedLogo, readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-font-metrics';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-font-metrics';
+import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261218-logo-square';
+import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261218-logo-square';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261218-logo-square';
 import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261218-font-metrics';
@@ -3576,15 +3577,11 @@ function creativeCompanyFields(c){
     ${field('creative_tiktok','TikTok (@)',p.tiktok||'','text',false)}
     ${!c?'<p class="muted">Os modelos mestres disponíveis no momento do cadastro serão gerados exclusivamente para este novo cliente.</p>':'<p class="muted">Alterar estes dados não modifica filtros existentes automaticamente.</p>'}</div>`;
 }
-function mountCreativeLogoPreview(){
-  const input=$('companyLogo'),preview=$('creativeLogoPreview'),scale=$('creativeLogoScale');if(!input||!preview||!scale)return;
-  let url=null,request=0;
-  async function recalc(){
-    const file=input.files[0];if(!file){preview.hidden=true;return}const req=++request;
-    try{await validateCompanyLogo(file);const f=await normalizedLogo(file,Number(scale.value)/100,Number($('creativeLogoX').value),Number($('creativeLogoY').value));if(req!==request||!preview.isConnected)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);preview.src=url;preview.hidden=false;}
-    catch(e){toast(errorMessage(e));}
-  }
-  input.addEventListener('change',recalc);for(const id of ['creativeLogoScale','creativeLogoX','creativeLogoY'])$(id).addEventListener('input',recalc);
+const creativeLogoEditors=new WeakMap();
+function mountCreativeLogoPreview(company){
+  const form=$('clientForm');if(!form)return;
+  creativeLogoEditors.set(form,mountLogoFrame(form,{validateFile:validateCompanyLogo,notify:toast,
+    readExisting:company?.logo_path?async()=>readCreativeImage(await brandLogoUrl(company)):null}));
 }
 async function resumeCreativeOnboarding(companyId){
   const job=await pendingCreativeJob(api,companyId);if(!job){toast('Não há geração pendente para esta empresa.');return}
@@ -3801,15 +3798,13 @@ function companyModal(cid){
     ${!c?field('password','Senha inicial (mínimo 6 caracteres)','','password',true,6):''}
     <div class="branding-form-section">
       <strong>Identidade visual da empresa</strong>
-      <p>Envie a logo original em PNG, no formato que tiver (quadrado, horizontal ou vertical). A imagem manterá a proporção original, sem corte nem distorção. O visual do aplicativo seguirá sempre a identidade oficial do Filtros Studio.</p>
+      <p>Envie a logo original em PNG no formato que tiver e ajuste-a dentro de um quadrado de 1080 × 1080. A imagem manterá a proporção original; você pode encaixá-la inteira ou recortar apenas se desejar. O visual do aplicativo mantém a identidade oficial do Filtros Studio.</p>
       ${logoInfo}
       <div class="field">
         <label for="companyLogo">Logo PNG — qualquer tamanho e proporção (máximo 2 MB)${c?' — opcional para substituir':''}</label>
         <input id="companyLogo" type="file" name="logo" accept=".png,image/png" ${c?'':'required'}>
       </div>
-      <div class="creative-logo-controls"><img class="creative-logo-preview" id="creativeLogoPreview" alt="Prévia padronizada" hidden>
-      <label class="creative-field">Enquadramento em PNG 1080 × 1080<input type="range" id="creativeLogoScale" name="logo_scale" min="10" max="100" value="100"></label>
-      <div class="creative-two"><label class="creative-field">Horizontal<input type="range" id="creativeLogoX" name="logo_x" min="-486" max="486" value="0"></label><label class="creative-field">Vertical<input type="range" id="creativeLogoY" name="logo_y" min="-486" max="486" value="0"></label></div></div>
+      ${logoFrameMarkup(!!c?.logo_path)}
     </div>
     ${creativeCompanyFields(c)}
     <div class="optional-billing-section">
@@ -3824,7 +3819,7 @@ function companyModal(cid){
     ${endForm}</form>`;
   openModal(c?'Editar cliente':'Cadastrar cliente',frm,'clientForm');
   app.modal.recordId=c?.id||null;
-  mountCreativeLogoPreview();
+  mountCreativeLogoPreview(c);
 }
 function categoryModal(cid){
   const c=app.categories.find(x=>x.id===cid);
@@ -4267,9 +4262,9 @@ async function handleForm(event){event.preventDefault();const form=event.target;
     return;
   }
   const values=Object.fromEntries(new FormData(form));const button=form.querySelector('button[type=submit]');if(button)button.disabled=true;try{if(form.id==='authForm')return await authSubmit(form);if(form.id==='clientForm'){
-  let logo=values.logo instanceof File&&values.logo.size>0?values.logo:null;
-  await validateCompanyLogo(logo);
-  if(logo)logo=await normalizedLogo(logo,Number(values.logo_scale||100)/100,Number(values.logo_x||0),Number(values.logo_y||0));
+  const logoEditor=creativeLogoEditors.get(form);
+  if(!logoEditor)throw Error('Abra novamente o cadastro para ajustar a logo.');
+  const logo=await logoEditor.exportFile();
   const creativeProfile=companyCreativeProfile(values);
   const c=app.companies.find(x=>x.id===app.modal?.recordId);
   if(c){
