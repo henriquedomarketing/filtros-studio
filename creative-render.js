@@ -1,7 +1,7 @@
 import {waveGeometry,isCreativeWave} from './creative-waves.js?v=20261218-waves';
 import {bannerGeometry,isCreativeBanner} from './creative-banners.js';
 import {rgba, fitBox, clamp, editableLayers, assertDesign, isEmbeddedImage, effectiveCornerRadii, roundedPathSegments, creativeIcons, isCreativeIcon, LOGO_FRAME_WIDTH, LOGO_FRAME_HEIGHT} from './creative-core.js?v=20261218-waves';
-import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate} from './smart-filters.js?v=20261218-font-metrics';
+import {drawSmartLayers, loadSmartFonts, normalizeSmartTemplate, smartBounds} from './smart-filters.js?v=20261218-font-metrics';
 function fill(ctx,l){
   const f=l.fill,s=f.stops;
   if(f.kind==='solid')return rgba(s[0]);
@@ -62,11 +62,11 @@ export function paintCreativeBanner(ctx,l){
 // additive coverage. This avoids dark / transparent seams at shared curves
 // and applies the layer opacity exactly once when drawn on the artwork.
 let waveSurface=null;
-export function paintCreativeWave(ctx,l){
+export function paintCreativeWave(ctx,l,rasterScale=1){
   if(!isCreativeWave(l.waveStyle))return;
   const regions=waveGeometry(l.waveStyle,l.w,l.h,{flipX:l.waveFlipX,flipY:l.waveFlipY});
   if(!waveSurface)waveSurface=document.createElement('canvas');
-  const width=Math.max(1,Math.min(2160,Math.ceil(l.w))),height=Math.max(1,Math.min(3840,Math.ceil(l.h)));
+  const width=Math.max(1,Math.min(2160,Math.ceil(l.w*rasterScale))),height=Math.max(1,Math.min(3840,Math.ceil(l.h*rasterScale)));
   if(waveSurface.width!==width)waveSurface.width=width;if(waveSurface.height!==height)waveSurface.height=height;
   const c=waveSurface.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,width,height);
   c.setTransform(width/l.w,0,0,height/l.h,0,0);c.globalAlpha=1;c.globalCompositeOperation='lighter';
@@ -98,12 +98,9 @@ export function paintCreativeLogoPlaceholder(ctx,l){
   ctx.fillStyle='#ffffff';ctx.font='bold '+Math.max(1,Math.min(b.w*.23,b.h*.38))+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText('LOGO',b.x+b.w/2,b.y+b.h/2,b.w*.85);
 }
-export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=true}={}){
-  const token={};renderVersions.set(canvas,token);const pending=[];
-  if(canvas.width!==1080)canvas.width=1080;if(canvas.height!==d.height)canvas.height=d.height;
-  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,1080,d.height);
-  for(const l of d.layers){
-    if(l.hidden||l.type==='text')continue;
+// Shared painter: thumbnails use the very same vectors, fills, images and
+// logo geometry as the full-size artwork, without allocating a full PNG.
+function paintCreativeLayer(ctx,l,{logo=null,placeholder=true,pending=[],rasterScale=1}={}){
     ctx.save();ctx.translate(l.x+l.w/2,l.y+l.h/2);ctx.rotate(l.rotation*Math.PI/180);ctx.translate(-l.w/2,-l.h/2);ctx.globalAlpha=l.opacity;
     if(l.type!=='image'&&l.type!=='logo'&&l.type!=='wave')ctx.fillStyle=fill(ctx,l);ctx.beginPath();
     if(l.type==='rect'){traceRoundedBox(ctx,0,0,l.w,l.h,l);ctx.fill()}
@@ -112,10 +109,47 @@ export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=t
     else if(l.type==='path'&&l.points.length){traceRoundedPath(ctx,l.points,l);ctx.fill()}
     else if(l.type==='icon'){paintCreativeIcon(ctx,l)}
     else if(l.type==='banner'){paintCreativeBanner(ctx,l)}
-    else if(l.type==='wave'){paintCreativeWave(ctx,l)}
+    else if(l.type==='wave'){paintCreativeWave(ctx,l,rasterScale)}
     else if(l.type==='image'){const entry=cachedImage(l.src);if(entry?.ready){const im=entry.im,b=fitBox(im.naturalWidth,im.naturalHeight,l.w,l.h);if(effectiveCornerRadii(l,b.w,b.h).some(r=>r>0)){traceRoundedBox(ctx,b.x,b.y,b.w,b.h,l);ctx.clip()}ctx.drawImage(im,b.x,b.y,b.w,b.h)}else if(entry)pending.push(entry.promise)}
     else if(l.type==='logo'){if(logo){const b=fitBox(logo.naturalWidth,logo.naturalHeight,l.w,l.h);ctx.drawImage(logo,b.x,b.y,b.w,b.h)}else if(placeholder){paintCreativeLogoPlaceholder(ctx,l)}}
     ctx.restore();
+}
+export function creativeThumbnailBounds(layer){
+  const w=Math.max(1,Number(layer.w)||1),h=Math.max(1,Number(layer.h)||1);
+  const angle=(Number(layer.rotation)||0)*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  return {width:w*c+h*s,height:w*s+h*c};
+}
+export function paintCreativeThumbnail(canvas,layer,{logo=null}={}){
+  const token={};renderVersions.set(canvas,token);
+  const size=96;if(canvas.width!==size)canvas.width=size;if(canvas.height!==size)canvas.height=size;
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,size,size);
+  const l={...layer,x:0,y:0,hidden:false};
+  const pending=[];
+  // Each text preview uses the actual font/word(s), cropped to the text's
+  // measured bounds rather than the usually much wider text box.
+  if(l.type==='text'){
+    const [smart]=editableLayers({layers:[l]});if(!smart)return;
+    if(!smart.text)smart.text='Aa';
+    const b=smartBounds(ctx,smart),scale=Math.min(82/Math.max(1,b.width),76/Math.max(1,b.height));
+    ctx.save();ctx.translate(size/2,size/2);ctx.scale(scale,scale);ctx.translate(-b.left-b.width/2,-b.top-b.height/2);
+    drawSmartLayers(ctx,{version:1,height:1920,layers:[smart],fonts:[]});ctx.restore();
+  }else{
+    const b=creativeThumbnailBounds(l),scale=Math.min(82/b.width,82/b.height);
+    ctx.save();ctx.translate(size/2,size/2);ctx.scale(scale,scale);ctx.translate(-l.w/2,-l.h/2);
+    // Hidden layers stay identifiable; the list itself marks them as hidden.
+    // A zero group opacity can still be inspected by showing its underlying fill.
+    l.opacity=l.opacity===0?1:l.opacity;
+    paintCreativeLayer(ctx,l,{logo,placeholder:true,pending,rasterScale:Math.min(1,scale)});ctx.restore();
+  }
+  if(pending.length)Promise.all(pending).then(()=>{if(renderVersions.get(canvas)===token&&canvas.isConnected!==false)paintCreativeThumbnail(canvas,layer,{logo})}).catch(()=>{});
+}
+export function paintCreative(canvas,d,{logo=null,includeText=true,placeholder=true}={}){
+  const token={};renderVersions.set(canvas,token);const pending=[];
+  if(canvas.width!==1080)canvas.width=1080;if(canvas.height!==d.height)canvas.height=d.height;
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,1080,d.height);
+  for(const l of d.layers){
+    if(l.hidden||l.type==='text')continue;
+    paintCreativeLayer(ctx,l,{logo,placeholder,pending});
   }
   if(includeText)drawSmartLayers(ctx,{version:1,height:d.height,layers:editableLayers(d),fonts:[]});
   if(pending.length)Promise.all(pending).then(()=>{if(renderVersions.get(canvas)===token)paintCreative(canvas,d,{logo,includeText,placeholder})}).catch(()=>{});
