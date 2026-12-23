@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import {creativeRulerTicks,creativeGuidePosition} from '../creative-editor.js';
 
 test('Réguas usam pixels do documento e mantêm a escala em qualquer zoom',()=>{
-  for(const [length,screen] of [[1080,540],[1350,675],[1920,650],[1080,180],[1080,1400]]){
+  for(const [length,screen] of [[1080,540],[1080,580],[1350,675],[1920,650],[1080,180],[1080,1400]]){
     const ticks=creativeRulerTicks(length,screen);
     assert.equal(ticks[0].value,0);assert.equal(ticks.at(-1).value,length);
     assert.equal(ticks.at(-1).label,true);
     assert.ok(ticks.every((t,i)=>i===0||t.value>ticks[i-1].value));
     const labels=ticks.filter(t=>t.label);
-    assert.ok(labels.every((t,i)=>i===0||i===labels.length-1||(t.value-labels[i-1].value)*screen/length>=58));
+    assert.ok(labels.every((t,i)=>i===0||(t.value-labels[i-1].value)*screen/length>=(i===labels.length-1?60:58)));
   }
 });
 test('Guias convertem coordenadas do mouse em pixels reais, inclusive depois do zoom',()=>{

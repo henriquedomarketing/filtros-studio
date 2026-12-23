@@ -1,9 +1,9 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261223-rulers';
+import { mountCreativeEditor } from './creative-editor.js?v=20261223-rulers-v2';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js?v=20261218-waves';
-import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261223-rulers';
-import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261223-rulers';
-import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261223-rulers';
+import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261223-rulers-v2';
+import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261223-rulers-v2';
+import { listCreativeMasters, saveCreativeMaster, deleteCreativeMaster, pendingCreativeJob, runCreativeJob, updateCreativeCopy, getCreativeAvailability, setCreativeFutureAvailability, setCreativeCopyVisibility, listCreativeUpdateTargets, updateLinkedCreativeCopy, syncVisibleCreativeCopies } from './creative-storage.js?v=20261223-rulers-v2';
 import {creativeCategories,filterCreativeMasters,creativeLibraryToolbar,creativeAvailabilityRows,creativeAvailabilityChanges,creativeAvailabilityMarkup,wireCreativeAvailabilityForm,creativeUpdateRows,creativeUpdateSelection,creativeUpdateMarkup,wireCreativeUpdateForm} from './creative-library.js?v=20261218-waves';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 import { SMART_FONTS, SMART_FONT_CATALOG, smartFontStyle, smartFontDefaultWeight, smartLayer, normalizeSmartTemplate, cloneSmartTemplate, loadSmartFonts, drawSmartLayers, createSmartLayerEditor, readSmartFont, smartComposite } from './smart-filters.js?v=20261218-font-metrics';

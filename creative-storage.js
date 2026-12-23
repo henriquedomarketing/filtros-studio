@@ -1,6 +1,6 @@
 import {creativeBrandRequirements} from './creative-library.js?v=20261218-waves';
 import {resolveDesign} from './creative-core.js?v=20261218-waves';
-import {creativeArtifacts,readCreativeImage} from './creative-render.js?v=20261223-rulers';
+import {creativeArtifacts,readCreativeImage} from './creative-render.js?v=20261223-rulers-v2';
 
 const check=r=>{if(r.error)throw r.error;return r.data};
 export async function listCreativeMasters(api,published=false){
