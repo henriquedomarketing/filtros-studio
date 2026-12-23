@@ -1,7 +1,7 @@
 import {creativeWaves,isCreativeWave,waveParts,wavePartLabels,waveGeometry} from './creative-waves.js?v=20261218-waves';
 import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
 import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops,rectangularLogoSlot,resizeRectangularLogoSlot,LOGO_ASPECT_RATIO} from './creative-core.js?v=20261218-waves';
-import {paintCreative,paintCreativeThumbnail,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261223-workspace-v2';
+import {paintCreative,paintCreativeThumbnail,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261223-rulers';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js?v=20261218-font-metrics';
 import {editableLayers} from './creative-core.js?v=20261218-waves';
 
@@ -64,6 +64,21 @@ export function creativeStageSize(width,height,documentHeight,zoom=100){
   const w=fitted*clamp(zoom,35,250)/100;
   return {width:w,height:w*documentHeight/1080};
 }
+// All measurements are document pixels, independent of device pixel ratio/zoom.
+export function creativeRulerTicks(length,screenLength){
+  const scale=Math.max(1,screenLength)/length;
+  const major=[50,100,200,250,500,1000,2000,4000].find(n=>n*scale>=58)||4000;
+  const minor=major/5,ticks=[];
+  for(let n=0;n<length;n+=minor){
+    const isMajor=n%major===0;
+    ticks.push({value:n,major:isMajor,label:isMajor&&(n===0||(length-n)*scale>=36)});
+  }
+  ticks.push({value:length,major:true,label:true});
+  return ticks;
+}
+export function creativeGuidePosition(client,start,screenLength,documentLength){
+  return Math.round(clamp((client-start)/Math.max(1,screenLength)*documentLength,0,documentLength));
+}
 export function mountCreativeEditor(root,{initial=null,company=null,logo=null,referenceCompanies=[],loadReferenceLogo=async()=>null,save,back,notify=()=>{},saveMessage='Modelo salvo.'}={}){
   let rangeEditing=null,importing=false,doc=copy(initial?.design||blankDesign()), selected=null,history=[],redo=[],dirty=false,pen=false,points=[],drag=null,preview=false,saving=false,inlineEdit=null;
   const isCopy=!!company;
@@ -72,10 +87,59 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
   const keyboard=new AbortController();keyboardController=keyboard;
   root.classList.add('creative-editor-shell');
   root.classList.toggle('creative-focus',window.matchMedia('(min-width:1100px)').matches);
-  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Salvar atualiza as artes de todos os clientes com este filtro disponível, inclusive ajustes individuais.')+'</small><small id="creativeSaveStatus" role="status" aria-live="polite" hidden></small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('workspace','Modo amplo','Alternar modo amplo do editor')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+(!isCopy&&referenceCompanies.length?'<label class="creative-field">Logo de referência<select id="creativeLogoReference">'+opt([['','Retângulo ilustrativo'],...referenceCompanies.map(c=>[String(c.id),c.name])],'')+'</select><small>Somente para visualizar.</small></label>':'')+'<hr><h3>Elementos</h3>'+creativeElementLibrary()+'<input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-text-width="left" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela esquerda" hidden></button><button type="button" data-text-width="right" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela direita" hidden></button><button type="button" data-resize title="Redimensionar elemento" aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas><textarea id="creativeInlineText" class="creative-inline-text" aria-label="Editar texto diretamente na arte" maxlength="400" hidden></textarea></div></div><div class="creative-board-foot"><span id="creativeMode">Fundo transparente</span><div class="creative-zoom-controls"><button type="button" class="btn" data-creative="zoom-fit" title="Ajustar arte à tela">Ajustar</button><button type="button" class="btn creative-zoom-step" data-creative="zoom-out" aria-label="Diminuir zoom">−</button><label>Zoom <input id="creativeZoom" type="range" min="35" max="250" step="5" value="100" aria-label="Zoom da arte"> <span id="zoomLabel">100%</span></label><button type="button" class="btn creative-zoom-step" data-creative="zoom-in" aria-label="Aumentar zoom">+</button></div></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><div class="creative-layer-order creative-two">'+btn('up','↑ Subir','Trazer uma camada para frente')+btn('down','↓ Descer','Enviar uma camada para trás')+'</div><p id="creativeLayerHint" class="creative-layer-hint" aria-live="polite">Arraste: topo = frente, base = fundo.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
+  root.innerHTML='<div class="creative-toolbar card"><div class="creative-title"><button type="button" class="btn" data-creative="back">← Voltar</button><div><h2>'+ (isCopy?'Editar filtro individual':'Editor de modelos mestres')+'</h2><small>'+(isCopy?esc(company.name)+' · alterações exclusivas desta empresa':'Salvar atualiza as artes de todos os clientes com este filtro disponível, inclusive ajustes individuais.')+'</small><small id="creativeSaveStatus" role="status" aria-live="polite" hidden></small></div></div><div class="creative-actions">'+btn('undo','↶','Desfazer (Ctrl+Z)')+btn('redo','↷','Refazer (Ctrl+Y)')+btn('preview','Prévia da empresa')+btn('workspace','Modo amplo','Alternar modo amplo do editor')+btn('export','Exportar PNG')+'<button class="btn btn-primary" data-creative="save">Salvar '+(isCopy?'filtro':'modelo')+'</button></div></div><div class="creative-grid"><aside class="creative-side card"><h3>Modelo</h3><label class="creative-field">Nome<input id="creativeName" maxlength="120" value="'+esc(initial?.name||'')+'" placeholder="Ex.: Oferta do dia"></label><label class="creative-field">Categoria<input id="creativeCategory" maxlength="100" value="'+esc(initial?.category||'')+'" placeholder="Ex.: Ofertas" '+(isCopy?'readonly':'')+'></label><label class="creative-field">Formato<select id="creativeFormat" '+(isCopy?'disabled':'')+'>'+opt([[1920,'Stories · 1080 × 1920'],[1350,'Feed · 1080 × 1350']],doc.height)+'</select></label>'+(!isCopy?'<label class="creative-check"><input type="checkbox" id="creativePublished" '+(initial?.published!==false?'checked':'')+'> Disponível para novos clientes</label>':'')+(!isCopy&&referenceCompanies.length?'<label class="creative-field">Logo de referência<select id="creativeLogoReference">'+opt([['','Retângulo ilustrativo'],...referenceCompanies.map(c=>[String(c.id),c.name])],'')+'</select><small>Somente para visualizar.</small></label>':'')+'<hr><h3>Elementos</h3>'+creativeElementLibrary()+'<input type="file" id="creativeImageUpload" accept="image/png,image/jpeg,image/webp" hidden><div id="creativePenTools" hidden><p class="muted">Clique para criar pontos e arraste ao inserir um ponto para curvar. Feche a forma com Finalizar.</p>'+btn('finish-pen','Finalizar forma')+btn('cancel-pen','Cancelar')+'</div></aside><section class="creative-board"><div class="creative-stage-wrap"><div class="creative-stage" id="creativeStage" tabindex="0" aria-label="Área de edição"><canvas id="creativeCanvas" width="1080" height="'+doc.height+'"></canvas><div id="creativeRulerX" class="creative-ruler creative-ruler-x" aria-label="Régua horizontal em pixels. Clique ou arraste para criar uma guia vertical." title="Clique ou arraste para criar uma guia vertical"></div><div id="creativeRulerY" class="creative-ruler creative-ruler-y" aria-label="Régua vertical em pixels. Clique ou arraste para criar uma guia horizontal." title="Clique ou arraste para criar uma guia horizontal"></div><span id="creativeRulerCorner" class="creative-ruler-corner" aria-hidden="true">px</span><div id="creativeGuides" class="creative-guides" aria-hidden="true"></div><div id="creativeSelection" hidden><span></span><button type="button" data-rotate title="Arraste para rotacionar" aria-label="Rotacionar elemento">↻</button><button type="button" data-text-width="left" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela esquerda" hidden></button><button type="button" data-text-width="right" title="Arraste para ajustar a largura sem mudar a fonte" aria-label="Ajustar largura pela direita" hidden></button><button type="button" data-resize title="Redimensionar elemento" aria-label="Redimensionar elemento"></button></div><canvas id="creativePenCanvas" width="1080" height="'+doc.height+'" aria-hidden="true"></canvas><textarea id="creativeInlineText" class="creative-inline-text" aria-label="Editar texto diretamente na arte" maxlength="400" hidden></textarea></div></div><div class="creative-board-foot"><div class="creative-view-tools"><span id="creativeMode">Fundo transparente</span><div class="creative-guide-tools"><button type="button" class="btn" data-creative="rulers" aria-pressed="false" title="Exibir ou ocultar réguas e guias">Réguas</button><button type="button" class="btn" data-creative="guide-center" title="Inserir guias no centro horizontal e vertical">Guias centrais</button><button type="button" class="btn" data-creative="guide-clear" title="Remover todas as guias" disabled>Limpar guias</button></div></div><div class="creative-zoom-controls"><button type="button" class="btn" data-creative="zoom-fit" title="Ajustar arte à tela">Ajustar</button><button type="button" class="btn creative-zoom-step" data-creative="zoom-out" aria-label="Diminuir zoom">−</button><label>Zoom <input id="creativeZoom" type="range" min="35" max="250" step="5" value="100" aria-label="Zoom da arte"> <span id="zoomLabel">100%</span></label><button type="button" class="btn creative-zoom-step" data-creative="zoom-in" aria-label="Aumentar zoom">+</button></div></div></section><aside class="creative-side creative-inspector card"><div class="creative-layer-title"><h3>Camadas</h3>'+btn('duplicate','⧉','Duplicar (Ctrl+D)')+btn('delete','×','Excluir (Delete)')+'</div><div class="creative-layer-order creative-two">'+btn('up','↑ Subir','Trazer uma camada para frente')+btn('down','↓ Descer','Enviar uma camada para trás')+'</div><p id="creativeLayerHint" class="creative-layer-hint" aria-live="polite">Arraste: topo = frente, base = fundo.</p><div id="creativeLayers" aria-label="Camadas, da frente para trás"></div><hr><h3>Editar camada</h3><div id="creativeProps"></div></aside></div>';
   const $=id=>root.querySelector('#'+id),canvas=$('creativeCanvas'),overlay=$('creativePenCanvas'),stage=$('creativeStage'),selection=$('creativeSelection'),props=$('creativeProps'),list=$('creativeLayers'),entry=$('creativeInlineText');
   const wrap=stage.closest('.creative-stage-wrap'),grid=stage.closest('.creative-grid'),toolbar=root.querySelector('.creative-toolbar'),zoomInput=$('creativeZoom');
   let layoutFrame=0,lastViewWidth=0,lastLayoutHeight=0;
+  // Viewing aids deliberately live outside doc/history/storage/export.
+  let rulers=window.matchMedia('(min-width:701px)').matches,guideDrag=null;
+  const guides={x:[],y:[]},rulerX=$('creativeRulerX'),rulerY=$('creativeRulerY'),guideOverlay=$('creativeGuides');
+  const rulerButton=root.querySelector('[data-creative="rulers"]'),clearGuidesButton=root.querySelector('[data-creative="guide-clear"]');
+  function guideLength(axis){return axis==='x'?1080:doc.height}
+  function rulerMarkup(axis,screenLength){
+    const total=guideLength(axis),prop=axis==='x'?'left':'top';
+    return creativeRulerTicks(total,screenLength).map(t=>'<span class="creative-ruler-tick'+(t.major?' major':'')+(t.value===total?' end':'')+'" style="'+prop+':'+(t.value/total*100)+'%">'+(t.label?'<span>'+t.value+'</span>':'')+'</span>').join('')+'<div class="creative-ruler-markers"></div>';
+  }
+  function updateGuides(){
+    guideOverlay.innerHTML=['x','y'].map(axis=>guides[axis].map(value=>'<span class="creative-guide-line guide-'+axis+'" style="'+(axis==='x'?'left':'top')+':'+(value/guideLength(axis)*100)+'%"></span>').join('')).join('');
+    for(const [axis,ruler] of [['x',rulerX],['y',rulerY]]){
+      const marker=ruler.querySelector('.creative-ruler-markers');if(!marker)continue;
+      marker.innerHTML=guides[axis].map(value=>'<span class="creative-guide-marker" style="'+(axis==='x'?'left':'top')+':'+(value/guideLength(axis)*100)+'%" title="'+value+' px"><span>'+value+'</span></span>').join('');
+    }
+    clearGuidesButton.disabled=!guides.x.length&&!guides.y.length;
+  }
+  function setRulers(value){
+    rulers=value;wrap.classList.toggle('has-rulers',rulers);
+    rulerButton.setAttribute('aria-pressed',String(rulers));
+    for(const el of [rulerX,rulerY,$('creativeRulerCorner'),guideOverlay])el.hidden=!rulers;
+    scheduleFit();
+  }
+  function renderRulers(){
+    if(!rulers)return;
+    const r=stage.getBoundingClientRect();rulerX.innerHTML=rulerMarkup('x',r.width);rulerY.innerHTML=rulerMarkup('y',r.height);updateGuides();
+  }
+  function guideValue(axis,event){
+    const r=stage.getBoundingClientRect();
+    return axis==='x'?creativeGuidePosition(event.clientX,r.left,r.width,1080):creativeGuidePosition(event.clientY,r.top,r.height,doc.height);
+  }
+  function wireRuler(axis,ruler){
+    ruler.addEventListener('pointerdown',e=>{
+      if(e.button!==0||guideDrag)return;
+      e.preventDefault();e.stopPropagation();
+      const value=guideValue(axis,e),r=stage.getBoundingClientRect(),tolerance=guideLength(axis)*8/Math.max(1,axis==='x'?r.width:r.height);
+      let index=guides[axis].findIndex(v=>Math.abs(v-value)<=tolerance);
+      if(index===-1){if(guides[axis].length>=20)return;index=guides[axis].push(value)-1}
+      guideDrag={axis,index,pointer:e.pointerId};ruler.setPointerCapture(e.pointerId);updateGuides();
+    });
+    ruler.addEventListener('pointermove',e=>{
+      if(!guideDrag||guideDrag.axis!==axis||guideDrag.pointer!==e.pointerId)return;
+      e.stopPropagation();guides[axis][guideDrag.index]=guideValue(axis,e);updateGuides();
+    });
+    const end=e=>{if(guideDrag?.axis===axis&&guideDrag.pointer===e.pointerId){e.stopPropagation();guideDrag=null}};
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])ruler.addEventListener(name,end);
+  }
+  wireRuler('x',rulerX);wireRuler('y',rulerY);
+
   const wideButton=root.querySelector('[data-creative="workspace"]');
   function updateWideButton(){const wide=root.classList.contains('creative-focus');wideButton.textContent=wide?'Exibir menu':'Modo amplo';wideButton.setAttribute('aria-pressed',String(wide))}
   function fitStage(){
@@ -87,16 +151,18 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
     const cs=getComputedStyle(wrap),padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
     const size=creativeStageSize(wrap.clientWidth-padX,wrap.clientHeight-padY,doc.height,Number(zoomInput.value));
     if(Math.abs(lastViewWidth-size.width)>.1||lastLayoutHeight!==doc.height){
+      if(lastLayoutHeight&&lastLayoutHeight!==doc.height)guides.y=guides.y.map(v=>Math.round(v*doc.height/lastLayoutHeight));
       lastViewWidth=size.width;lastLayoutHeight=doc.height;stage.style.setProperty('--creative-stage-width',size.width+'px');
       // Auto margins center small artwork; overflow is reachable on both axes
       // when zoomed, with the artwork initially centered in the scroll area.
       wrap.scrollLeft=Math.max(0,(wrap.scrollWidth-wrap.clientWidth)/2);wrap.scrollTop=Math.max(0,(wrap.scrollHeight-wrap.clientHeight)/2);
       if(inlineEdit)positionInline();
     }
+    renderRulers();
   }
   function scheduleFit(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitStage()})}
   function setZoom(value){zoomInput.value=String(clamp(value,35,250));$('zoomLabel').textContent=zoomInput.value+'%';fitStage()}
-  updateWideButton();
+  updateWideButton();setRulers(rulers);
   const resizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!root.isConnected||!root.contains(stage)){resizeObserver.disconnect();return}scheduleFit()}):null;
   resizeObserver?.observe(wrap);resizeObserver?.observe(toolbar);
   window.addEventListener('resize',scheduleFit,{signal:keyboard.signal});
@@ -345,6 +411,13 @@ export function mountCreativeEditor(root,{initial=null,company=null,logo=null,re
       if(act==='pen'){pen=true;points=[];selected=null;preview=false;$('creativePenTools').hidden=false;render();return}
       if(act==='finish-pen'||act==='cancel-pen'){endPen(act==='cancel-pen');return}
       if(act==='workspace'){root.classList.toggle('creative-focus');updateWideButton();scheduleFit();return}
+      if(act==='rulers'){setRulers(!rulers);return}
+      if(act==='guide-center'){
+        if(!guides.x.includes(540))guides.x.push(540);
+        const center=Math.round(doc.height/2);if(!guides.y.includes(center))guides.y.push(center);
+        setRulers(true);updateGuides();return
+      }
+      if(act==='guide-clear'){guides.x.length=0;guides.y.length=0;updateGuides();return}
       if(act==='zoom-fit'){setZoom(100);return}
       if(act==='zoom-out'||act==='zoom-in'){setZoom(Number(zoomInput.value)+(act==='zoom-in'?25:-25));return}
       if(act==='preview'){preview=!preview;b.textContent=preview?'Voltar a editar':'Prévia da empresa';updatePreviewMode();draw();renderLayerThumbnails();return}
