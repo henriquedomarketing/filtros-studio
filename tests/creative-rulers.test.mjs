@@ -32,3 +32,12 @@ test('Xadrez escuro e guias são exclusivamente visuais; exportação continua s
   assert.match(js,/if\(act==='guide-center'\)\{/);
   assert.match(js,/ruler.setPointerCapture\(e.pointerId\)/);
 });
+
+test('Réguas leves ficam afastadas da arte e os números da vertical são horizontais',()=>{
+  const css=fs.readFileSync(new URL('../creative-studio.css',import.meta.url),'utf8');
+  assert.match(css,/\.creative-ruler-x\{[^}]*top:-35px;height:27px/);
+  assert.match(css,/\.creative-ruler-y\{[^}]*left:-51px;width:43px/);
+  assert.match(css,/\.creative-ruler-y \.creative-ruler-tick>span\{[^}]*translateY\(-50%\)/);
+  const light=css.slice(css.indexOf('/* Floating, light measuring rails'));
+  assert.doesNotMatch(light,/writing-mode:vertical/);
+});
