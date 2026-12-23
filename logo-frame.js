@@ -1,5 +1,5 @@
 // One horizontal rectangle for every customer, independent of the original image ratio.
-import {readCreativeImage,canvasPNG} from './creative-render.js?v=20261218-waves';
+import {readCreativeImage,canvasPNG} from './creative-render.js?v=20261223-workspace';
 import {LOGO_FRAME_WIDTH,LOGO_FRAME_HEIGHT} from './creative-core.js?v=20261218-waves';
 export {LOGO_FRAME_WIDTH,LOGO_FRAME_HEIGHT};
 const limit=(v,min,max,fallback=0)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;
