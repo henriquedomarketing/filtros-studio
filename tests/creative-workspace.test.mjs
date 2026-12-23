@@ -22,9 +22,10 @@ function mockCanvas(){
   const events=[];
   const ctx={measureText:text=>({width:text.length*40,actualBoundingBoxAscent:64}),
     fill(){events.push(['fill',this.fillStyle])},
+    fillRect(){events.push(['background',this.fillStyle])},
     fillText(text){events.push(['text',text,this.fillStyle])},
     drawImage(image){events.push(['image',image])}};
-  for(const method of ['save','restore','translate','scale','rotate','beginPath','moveTo','lineTo','closePath','clearRect','arcTo','ellipse','fillRect','strokeRect','setLineDash','clip','strokeText'])ctx[method]=()=>{};
+  for(const method of ['save','restore','translate','scale','rotate','beginPath','moveTo','lineTo','closePath','clearRect','arcTo','ellipse','strokeRect','setLineDash','clip','strokeText'])ctx[method]=()=>{};
   return {canvas:{width:0,height:0,getContext:()=>ctx},events};
 }
 test('Miniaturas reais: formas, textos e logo; não mudam dados originais',()=>{
@@ -34,8 +35,8 @@ test('Miniaturas reais: formas, textos e logo; não mudam dados originais',()=>{
   assert.equal(a.canvas.width,96);assert.equal(a.canvas.height,96);
   assert.ok(a.events.some(e=>e[0]==='fill'&&e[1].includes('255,0,0')));
   assert.equal(JSON.stringify(rect),original);
-  const title=makeLayer('text');title.text='OFERTA';const b=mockCanvas();
-  paintCreativeThumbnail(b.canvas,title);assert.ok(b.events.some(e=>e[0]==='text'&&e[1]==='OFERTA'));
+  const title=makeLayer('text');title.text='OFERTA DO DIA';title.fill.stops[0].color='#ffffff';const b=mockCanvas();
+  paintCreativeThumbnail(b.canvas,title);assert.ok(b.events.some(e=>e[0]==='text'&&e[1]==='OFERTA'));assert.ok(b.events.some(e=>e[0]==='background'&&e[1]==='#29364b'));
   const logo=makeLayer('logo'),image={naturalWidth:800,naturalHeight:400};const c=mockCanvas();
   paintCreativeThumbnail(c.canvas,logo,{logo:image});assert.ok(c.events.some(e=>e[0]==='image'&&e[1]===image));
   const d=blankDesign(1350);d.layers=[rect,title,logo];const full=mockCanvas();

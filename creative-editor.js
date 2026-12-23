@@ -1,7 +1,7 @@
 import {creativeWaves,isCreativeWave,waveParts,wavePartLabels,waveGeometry} from './creative-waves.js?v=20261218-waves';
 import {creativeBanners,isCreativeBanner,bannerGeometry,bannerHasInterior} from './creative-banners.js';
 import {blankDesign,makeLayer,copy,clamp,paletteRoles,textFields,labels,assertDesign,resolveDesign,rotateVector,hitLayer,designBytes,MAX_DESIGN_BYTES,cornerRadiusLimit,effectiveCornerRadii,reorderCreativeLayer,moveCreativeLayerToSlot,creativeLayerDropSlot,resizeCreativeTextWidth,centerCreativeTextBox,creativeIcons,isCreativeIcon,creativeColorStops,rectangularLogoSlot,resizeRectangularLogoSlot,LOGO_ASPECT_RATIO} from './creative-core.js?v=20261218-waves';
-import {paintCreative,paintCreativeThumbnail,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261223-workspace';
+import {paintCreative,paintCreativeThumbnail,canvasPNG,prepareCreativeImages,importCreativeImage} from './creative-render.js?v=20261223-workspace-v2';
 import {SMART_FONTS,loadSmartFonts,smartBounds,smartFontStyle,createTextTapTracker,normalizeTextShadow,textShadowCss} from './smart-filters.js?v=20261218-font-metrics';
 import {editableLayers} from './creative-core.js?v=20261218-waves';
 

@@ -129,7 +129,15 @@ export function paintCreativeThumbnail(canvas,layer,{logo=null}={}){
   // measured bounds rather than the usually much wider text box.
   if(l.type==='text'){
     const [smart]=editableLayers({layers:[l]});if(!smart)return;
-    if(!smart.text)smart.text='Aa';
+    // A short sample remains readable even when the original sentence is long.
+    smart.text=Array.from((smart.text||'Aa').trim().split(/\s+/)[0]||'Aa').slice(0,6).join('');
+    // White or light text needs a contrasting thumbnail background, not the
+    // same checkerboard used for shapes and transparent photos.
+    const hex=l.fill?.stops?.[0]?.color||'#000000';
+    if(/^#[0-9a-f]{6}$/i.test(hex)){
+      const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+      if(r*.299+g*.587+b*.114>145){ctx.fillStyle='#29364b';ctx.fillRect(0,0,size,size)}
+    }
     const b=smartBounds(ctx,smart),scale=Math.min(82/Math.max(1,b.width),76/Math.max(1,b.height));
     ctx.save();ctx.translate(size/2,size/2);ctx.scale(scale,scale);ctx.translate(-b.left-b.width/2,-b.top-b.height/2);
     drawSmartLayers(ctx,{version:1,height:1920,layers:[smart],fonts:[]});ctx.restore();
