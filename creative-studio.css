@@ -177,8 +177,12 @@
  .admin-layout:has(.creative-editor-shell.creative-focus)>.sidebar,.admin-layout:has(.creative-editor-shell.creative-focus)>.workspace>.topbar,.admin-layout:has(.creative-editor-shell.creative-focus)>.workspace>.studio-credits-admin{display:none!important}
  .admin-layout:has(.creative-editor-shell.creative-focus)>.workspace{width:100%;min-width:0}
  .creative-editor-shell .creative-toolbar{padding:12px 16px!important;gap:10px}
+ .creative-editor-shell .creative-title{flex:1 1 350px;min-width:0;flex-wrap:nowrap}
+ .creative-editor-shell .creative-title>.btn{flex:none}
+ .creative-editor-shell .creative-title>div{min-width:0;flex:1}
+ .creative-editor-shell .creative-actions{flex:0 1 auto;gap:6px}
  .creative-editor-shell .creative-title h2{font-size:19px}
- .creative-editor-shell .creative-title small{font-size:13px}
+ .creative-editor-shell .creative-title small{display:block;font-size:13px;line-height:1.35}
  .creative-editor-shell .creative-toolbar .btn{font-size:13px;min-height:38px}
  .creative-editor-shell .creative-grid{display:grid;grid-template-columns:clamp(210px,15vw,280px) minmax(0,1fr) clamp(280px,19vw,360px);height:var(--creative-grid-height,calc(100dvh - 150px));min-height:360px;align-items:stretch;gap:12px}
  .creative-editor-shell .creative-grid>.creative-side{max-height:none!important;height:100%;overflow:auto;padding:16px!important;grid-column:auto;box-sizing:border-box;overscroll-behavior:contain}
