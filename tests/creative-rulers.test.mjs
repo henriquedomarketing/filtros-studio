@@ -29,7 +29,7 @@ test('Xadrez escuro e guias são exclusivamente visuais; exportação continua s
   assert.match(js,/const guides=\{x:\[\],y:\[\]\}/);
   assert.match(js,/function data\(\)\{[^\n]*design:copy\(doc\)/);
   assert.match(js,/if\(act==='export'\)\{const c=document.createElement\('canvas'\)/);
-  assert.match(js,/if\(act==='guide-center'\)\{/);
+  assert.match(js,/function centerGuides\(\)\{/);
   assert.match(js,/ruler.setPointerCapture\(e.pointerId\)/);
 });
 
@@ -42,4 +42,12 @@ test('Réguas minimalistas não têm fundo ou bordas, com números horizontais',
   assert.match(light,/\.creative-ruler,\.creative-ruler-corner\{[^}]*background:transparent[^}]*border:0;box-shadow:none/);
   assert.match(light,/\.creative-guide-marker>span\{[^}]*background:transparent/);
   assert.doesNotMatch(light,/writing-mode:vertical/);
+});
+
+test('Rodapé sem botões de guias, mas atalhos e remoção pelo botão direito permanecem',()=>{
+  const js=fs.readFileSync(new URL('../creative-editor.js',import.meta.url),'utf8');
+  assert.match(js,/<div class="creative-board-foot"><div class="creative-zoom-controls">/);
+  assert.doesNotMatch(js,/data-creative="(?:rulers|guide-center|guide-clear)"/);
+  assert.match(js,/ruler.addEventListener\('contextmenu'/);
+  assert.match(js,/e.shiftKey&&\['r','g','l'\]/);
 });

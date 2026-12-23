@@ -1,5 +1,5 @@
 import {filterChanges,catalogChanged} from './filter-sync.js';
-import { mountCreativeEditor } from './creative-editor.js?v=20261223-rulers-v2';
+import { mountCreativeEditor } from './creative-editor.js?v=20261223-clean-footer';
 import { companyCreativeProfile, copy, makeLayer } from './creative-core.js?v=20261218-waves';
 import { readCreativeImage, paintCreative, prepareCreativeImages, canvasPNG } from './creative-render.js?v=20261223-rulers-v2';
 import {logoFrameMarkup,mountLogoFrame} from './logo-frame.js?v=20261223-rulers-v2';

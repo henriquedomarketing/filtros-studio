@@ -162,7 +162,7 @@
 .creative-editor-shell .creative-board{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .creative-editor-shell .creative-stage-wrap{display:flex;align-items:flex-start;justify-content:flex-start;min-height:0;height:clamp(430px,65dvh,700px);padding:34px 24px 18px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;flex:1 1 auto}
 .creative-editor-shell .creative-stage{width:var(--creative-stage-width,min(100%,320px));margin:auto;flex:0 0 auto;max-width:none}
-.creative-editor-shell .creative-board-foot{flex:none;padding:7px 5px 3px;font-size:12px}
+.creative-editor-shell .creative-board-foot{flex:none;justify-content:flex-end;padding:7px 5px 3px;font-size:12px}
 .creative-zoom-controls{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 .creative-zoom-controls .btn{min-height:32px;min-width:32px;padding:5px 9px;font-size:13px;line-height:1.2;color:#001893!important;background:#fff!important;border:1px solid #cbd6ed!important;border-radius:7px}
 .creative-zoom-controls input{width:clamp(85px,11vw,150px);max-width:none}
@@ -250,8 +250,4 @@
 .creative-guide-line{position:absolute;pointer-events:none;opacity:.8}
 .creative-guide-line.guide-x{top:0;bottom:0;border-left:1px solid #71d8ff}
 .creative-guide-line.guide-y{left:0;right:0;border-top:1px solid #71d8ff}
-.creative-view-tools,.creative-guide-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.creative-guide-tools .btn{min-height:32px;padding:5px 8px;font-size:12px;color:#fff!important;background:#ffffff12!important;border:1px solid #ffffff55!important;border-radius:7px}
-.creative-guide-tools .btn[aria-pressed=true]{background:#fff!important;color:#001893!important}
-.creative-guide-tools .btn:disabled{opacity:.45}
-@media(max-width:700px){.creative-editor-shell .creative-stage-wrap.has-rulers{padding-left:33px;padding-right:16px;padding-top:32px}.creative-guide-tools .btn{font-size:11px;min-height:30px}}
+@media(max-width:700px){.creative-editor-shell .creative-stage-wrap.has-rulers{padding-left:33px;padding-right:16px;padding-top:32px}}
